@@ -49,7 +49,7 @@
       "effort": "low",
       "sla": "2026-12-17",
       "notes": "- informar do vitor\n- plano de groupcloud migration\n- E2E FanDuel Tests\n- Performance Tests",
-      "done": false,
+      "done": true,
       "links": []
     }
   ],
