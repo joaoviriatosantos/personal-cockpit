@@ -163,7 +163,7 @@ function normalizePlan(raw, owner) {
       }),
     };
   });
-  const sourceTypes = raw.types ?? (raw.version === 2 ? null : emptyPlan(owner).types);
+  const sourceTypes = raw.types === undefined ? (raw.version === 2 ? null : emptyPlan(owner).types) : raw.types;
   if (!Array.isArray(sourceTypes) || sourceTypes.length > 100) fail('types must be an array of up to 100 types.');
   const typeIds = new Set();
   const emojis = new Set();

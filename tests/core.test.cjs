@@ -164,6 +164,7 @@ test('v1 migration preserves custom emojis and deterministic legacy tie order; v
   assert.ok(migrated.types.some((t) => t.emoji === '🦉'));
   assert.deepEqual(visibleTasks(migrated, 'section-1').map((t) => t.id), ['a', 'c']);
   assert.deepEqual(parsePlan(serializePlan(migrated), p.owner), migrated);
+  assert.throws(() => normalizePlan({ ...p, types: null }, p.owner), /types must be an array/);
   migrated.types.push({ ...migrated.types[0], id: 'duplicate' });
   assert.throws(() => serializePlan(migrated), /unique/);
 });
