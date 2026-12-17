@@ -37,6 +37,20 @@
       "links": [],
       "emoji": "✉️",
       "createdAt": 1
+    },
+    {
+      "id": "99b80acc-dd6e-4626-99a7-0a11a5e2f566",
+      "title": "Preparar o plano para enviar ao Rafa",
+      "label": "GBS",
+      "emoji": "✅",
+      "createdAt": 1797508953377,
+      "sectionId": "section-1",
+      "priority": "high",
+      "effort": "low",
+      "sla": "2026-12-17",
+      "notes": "- informar do vitor\n- plano de groupcloud migration\n- E2E FanDuel Tests\n- Performance Tests",
+      "done": false,
+      "links": []
     }
   ],
   "types": [
