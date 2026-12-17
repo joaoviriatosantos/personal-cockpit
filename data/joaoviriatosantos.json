@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "owner": "joaoviriatosantos",
   "sections": [
     {
@@ -35,7 +35,50 @@
       "notes": "",
       "done": false,
       "links": [],
-      "emoji": "✉️"
+      "emoji": "✉️",
+      "createdAt": 1
+    }
+  ],
+  "types": [
+    {
+      "id": "type-1",
+      "emoji": "✉️",
+      "description": "Read messages"
+    },
+    {
+      "id": "type-2",
+      "emoji": "📝",
+      "description": "Write"
+    },
+    {
+      "id": "type-3",
+      "emoji": "🔎",
+      "description": "Investigate"
+    },
+    {
+      "id": "type-4",
+      "emoji": "💬",
+      "description": "Discuss"
+    },
+    {
+      "id": "type-5",
+      "emoji": "📅",
+      "description": "Meet"
+    },
+    {
+      "id": "type-6",
+      "emoji": "✅",
+      "description": "Follow up"
+    },
+    {
+      "id": "type-7",
+      "emoji": "🛠️",
+      "description": "Build"
+    },
+    {
+      "id": "type-8",
+      "emoji": "📚",
+      "description": "Learn"
     }
   ]
 }
