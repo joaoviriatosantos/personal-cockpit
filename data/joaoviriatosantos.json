@@ -34,7 +34,8 @@
       "sla": "",
       "notes": "",
       "done": false,
-      "links": []
+      "links": [],
+      "emoji": "✉️"
     }
   ]
 }
