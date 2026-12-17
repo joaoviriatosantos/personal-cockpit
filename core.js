@@ -233,9 +233,13 @@ function visibleTasks(plan, sectionId, query = '', showCompleted = false, select
     && (!types.size || types.has(emojiKey(task.emoji)))
     && [task.title, task.label, task.emoji, task.notes, task.priority, task.effort, task.sla,
       ...task.links.flatMap((link) => [link.title, link.url])].join(' ').toLowerCase().includes(term))
-    .sort((a, b) => LEVELS.indexOf(a.priority) - LEVELS.indexOf(b.priority)
-      || LEVELS.indexOf(b.effort) - LEVELS.indexOf(a.effort)
+    .sort((a, b) => taskScore(b) - taskScore(a)
+      || LEVELS.indexOf(a.priority) - LEVELS.indexOf(b.priority)
       || (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+function taskScore(task) {
+  return LEVELS.indexOf(task.effort) - LEVELS.indexOf(task.priority);
 }
 
 function labelSuggestions(plan) {
