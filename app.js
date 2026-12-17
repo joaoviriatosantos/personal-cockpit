@@ -163,23 +163,31 @@ function taskForm(task = null, initialSection = null) {
   if (!ready() || !currentPlan().sections.length) return;
   const plan = currentPlan();
   const { form, error } = formFrame(task ? 'Edit task' : 'New task');
-  const title = h('input', { name: 'title', required: true, maxLength: 300, value: task?.title || '' });
-  const emoji = h('input', { name: 'emoji', maxLength: 64, value: task?.emoji || '', placeholder: '✉️', autocomplete: 'off' });
-  const picks = h('div', { class: 'emoji-picks', role: 'group', 'aria-label': 'Common task types' });
-  const updatePicks = () => {
-    for (const button of picks.children) button.setAttribute('aria-pressed', emojiKey(button.dataset.emoji) === emojiKey(emoji.value.trim()) ? 'true' : 'false');
-  };
-  for (const [value, name] of [['✉️', 'Read messages'], ['📝', 'Write'], ['🔎', 'Investigate'], ['💬', 'Discuss'],
-    ['📅', 'Meet'], ['✅', 'Follow up'], ['🛠️', 'Build'], ['📚', 'Learn']]) {
-    picks.append(h('button', {
-      type: 'button', dataset: { emoji: value }, title: name, 'aria-label': `Use ${value} for ${name}`,
-      onClick: () => { emoji.value = value; updatePicks(); },
-    }, value));
+  const title = h('input', { name: 'title', required: true, autofocus: true, maxLength: 300, value: task?.title || '' });
+  const types = [['✉️', 'Read messages'], ['📝', 'Write'], ['🔎', 'Investigate'], ['💬', 'Discuss'],
+    ['📅', 'Meet'], ['✅', 'Follow up'], ['🛠️', 'Build'], ['📚', 'Learn']].map(([value, name]) => ({
+      value: task?.emoji && emojiKey(task.emoji) === emojiKey(value) ? task.emoji : value,
+      label: `${value} ${name}`,
+    }));
+  for (const value of taskTypes(plan).filter(Boolean)) {
+    if (!types.some((type) => emojiKey(type.value) === emojiKey(value))) types.push({ value, label: value });
   }
-  picks.append(h('button', { type: 'button', class: 'ghost', 'aria-label': 'Clear task type',
-    onClick: () => { emoji.value = ''; updatePicks(); } }, 'None'));
-  emoji.addEventListener('input', updatePicks);
-  updatePicks();
+  if (task?.emoji && !types.some((type) => type.value === task.emoji)) types.push({ value: task.emoji, label: task.emoji });
+  const emoji = select('emoji', [{ value: '', label: 'None' }, ...types, { value: 'custom', label: 'Custom…' }], task?.emoji || '');
+  const customEmoji = h('input', { name: 'custom-emoji', maxLength: 64, value: task?.emoji || '', placeholder: '✉️', autocomplete: 'off' });
+  const customField = field('Custom emoji', customEmoji, 'Enter any single emoji, including compound emojis.');
+  const updateCustom = () => {
+    const custom = emoji.value === 'custom';
+    customField.hidden = !custom;
+    customEmoji.disabled = !custom;
+    customEmoji.required = custom;
+  };
+  updateCustom();
+  emoji.addEventListener('change', () => {
+    updateCustom();
+    error.textContent = '';
+    if (!customField.hidden) customEmoji.focus();
+  });
   const label = h('input', { name: 'label', list: 'labels', maxLength: 100, value: task?.label || '' });
   const labels = h('datalist', { id: 'labels' }, labelSuggestions(plan).map((value) => h('option', { value })));
   const section = select('section', plan.sections.map((s) => ({ value: s.id, label: s.name })), task?.sectionId || initialSection || plan.sections[0].id);
@@ -210,8 +218,9 @@ function taskForm(task = null, initialSection = null) {
     links.append(row);
   };
   (task?.links || []).forEach(addLink);
-  form.append(field('Title', title),
-    field('Task type (emoji, optional)', emoji, 'Pick a suggestion or enter any single emoji. Leave blank for no type.'), picks,
+  const typeField = field('Task type', emoji);
+  typeField.classList.add('task-type-field');
+  form.append(h('div', { class: 'field-row task-title-row' }, typeField, field('Title', title)), customField,
     h('div', { class: 'field-row' }, field('Section', section), field('Position', position)),
     field('Product', label), labels,
     h('div', { class: 'field-row' }, field('Priority', priority), field('Effort', effort), field('SLA / due date', sla)),
@@ -226,9 +235,14 @@ function taskForm(task = null, initialSection = null) {
     })));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (emoji.value === 'custom' && !customEmoji.value.trim()) {
+      error.textContent = 'Enter an emoji, or choose None.';
+      customEmoji.focus();
+      return;
+    }
     const updated = {
       ...task, id: task?.id || crypto.randomUUID(), title: title.value.trim(), label: label.value.trim(),
-      emoji: emoji.value.trim(),
+      emoji: emoji.value === 'custom' ? customEmoji.value.trim() : emoji.value,
       sectionId: section.value, priority: priority.value, effort: effort.value, sla: sla.value, notes: notes.value,
       done: done.checked,
       links: [...links.children].map((row) => ({

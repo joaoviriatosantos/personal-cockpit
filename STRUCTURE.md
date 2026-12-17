@@ -78,7 +78,7 @@ These are confirmed decisions; do not reverse them without asking.
 - File-per-authenticated-login now; no shared/team section or placeholder. Repository collaborators can access all files.
 - Five default editable sections: BitTights, Riskrollers, Stakeholders, Personal, Others. Confirm section deletion including hidden tasks; zero sections is allowed.
 - Task priority/effort are high/medium/low, default medium; SLA is optional date only. Product is free text with fixed and previously used suggestions.
-- Optional task type emoji appears before the card title. Offer common quick-picks, custom single-emoji entry and None to clear it.
+- Optional task type emoji appears before the card title. In the task editor, a compact dropdown sits immediately left of Title on the same row, with None, common/previously used emojis and Custom… for single-emoji entry. Existing/custom types remain selected on edit; changing to None or a preset disables the hidden custom field.
 - Open/done checkbox; completed hidden by default; show-completed/search/multi-select task types are unsaved view preferences.
 - SLA uses local calendar-day ordinals: absent or above three days neutral, one to three amber, today/overdue red. Completed cards neutral; daily timer and foreground rendering update colours.
 - Drag onto a card to insert before it; onto column space to append. Task editing includes Section and Position selectors for keyboard-accessible moving/reordering; there is no visible Move button on cards. Section editing also provides exact positioning.
