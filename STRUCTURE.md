@@ -21,12 +21,13 @@ The application is a dependency-free static GitHub Pages site. Three classic scr
 
 The visual tokens match Planning-Assistant: background `#f5f4f1`, white surfaces, border `#dfddd7`, text `#1f2125`, muted `#6b6e74`, accent `#2c5a85`, accent-soft `#e8eef4`, okay `#2f7a4f`, warning `#a8701c`, danger `#b4372f`, radius `7px`.
 
-## Version 1 schema
+## Version 2 schema
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "owner": "example-user",
+  "types": [{ "id": "type-1", "emoji": "✉️", "description": "Read messages" }],
   "sections": [{ "id": "section-1", "name": "BitTights" }],
   "tasks": [{
     "id": "example-task",
@@ -34,6 +35,7 @@ The visual tokens match Planning-Assistant: background `#f5f4f1`, white surfaces
     "title": "Example task",
     "label": "GBM",
     "emoji": "✉️",
+    "createdAt": 1797500000000,
     "links": [{ "title": "Context", "url": "https://example.com/context" }],
     "sla": "2026-12-21",
     "priority": "medium",
@@ -44,13 +46,13 @@ The visual tokens match Planning-Assistant: background `#f5f4f1`, white surfaces
 }
 ```
 
-Section and task arrays carry manual order. Stable IDs maintain membership after section rename/reorder. `moveTask()` inserts relative to a real task ID, not a filtered DOM index, so hidden/completed/search/type-filtered cards retain order. App-created IDs use `crypto.randomUUID()`.
+Section arrays carry manual order. Tasks are displayed by priority High/Medium/Low, effort Low/Medium/High, then descending createdAt. New tasks use Date.now(); migrated tasks receive deterministic descending ordinals preserving legacy ties. Editing/moving retains createdAt. Stored task array order does not control display. App-created IDs use crypto.randomUUID().
 
-`label` remains the saved field for the UI's **Product**, preserving compatibility. Optional `emoji` is a single Unicode grapheme containing an emoji, validated with `Intl.Segmenter` and Unicode properties; compound emojis, flags and keycaps are supported. Missing emoji normalizes to an empty string. This additive optional field remains format version 1: prior code already preserves extension fields and compatible files do not need a version bump.
+`label` remains the saved Product. Types store unique IDs, single-grapheme emojis and descriptions. Version 1 migrates default/common and custom task emojis to managed types; version 2 requires a type list and rejects unknown task types. Type edits replace affected task emojis; deletions clear them after confirmation. Version 2 protects managed data from stale older apps. Product is a compact native select with an explicit New product input.
 
-`taskTypes()` derives choices from all tasks, including completed ones and tasks with no type. `emojiKey()` ignores the emoji-presentation variation selector when grouping/filtering, without changing the saved/displayed emoji. `visibleTasks()` combines selected types (OR), search and completion filters (AND). No selected types means all tasks; the empty-string type selects untyped tasks. Type choices update after edits; selections whose last matching task is deleted/retagged are removed. DOM checkbox choices retain focus across filter-only renders.
+`taskTypes()` derives filter choices from all tasks. `emojiKey()` ignores presentation selectors. `visibleTasks()` combines type/search/completion filters and automatic ranking without mutating data.
 
-`normalizePlan()` validates before filling missing optional fields. Unversioned supported input upgrades to version 1. A missing owner is filled from the authenticated login; a conflicting owner is rejected. Version checks happen before normalization and serialization. Future/malformed explicit versions, malformed record types, duplicate IDs, orphan tasks, invalid calendar dates/enums/links and excessive sizes reject the whole document. Optional levels default to medium, text to empty, links to empty and completion to false.
+`normalizePlan()` validates before filling optional fields and migrating to version 2. Missing owner is filled from authenticated login. Future/malformed versions, duplicate IDs/emojis, invalid types/timestamps, orphan tasks and invalid dates/enums/links reject the document. Optional levels default medium, text empty, links empty, completion false.
 
 Unknown extension fields are preserved at document, section, task and link levels. Read/write operations use `parsePlan()` / `serializePlan()`, including UTF-8 byte-size checks. No newer document is normalized into an editable old-format plan.
 
@@ -78,10 +80,10 @@ These are confirmed decisions; do not reverse them without asking.
 - File-per-authenticated-login now; no shared/team section or placeholder. Repository collaborators can access all files.
 - Five default editable sections: BitTights, Riskrollers, Stakeholders, Personal, Others. Confirm section deletion including hidden tasks; zero sections is allowed.
 - Task priority/effort are high/medium/low, default medium; SLA is optional date only. Product is free text with fixed and previously used suggestions.
-- Optional task type emoji appears before the card title. In the task editor, a compact dropdown sits immediately left of Title on the same row, with None, common/previously used emojis and Custom… for single-emoji entry. Existing/custom types remain selected on edit; changing to None or a preset disables the hidden custom field.
+- Type dropdown sits left of Title; Types toolbar manages emoji/description records. No Custom option. Product/Priority/Effort have equal compact widths.
 - Open/done checkbox; completed hidden by default; show-completed/search/multi-select task types are unsaved view preferences.
 - SLA uses local calendar-day ordinals: absent or above three days neutral, one to three amber, today/overdue red. Completed cards neutral; daily timer and foreground rendering update colours.
-- Drag onto a card to insert before it; onto column space to append. Task editing includes Section and Position selectors for keyboard-accessible moving/reordering; there is no visible Move button on cards. Section editing also provides exact positioning.
+- Dragging tasks only changes section; same-section drops do not reorder. Task editing has Section, no Position. Section editing still permits positioning.
 - Saving is immediate and GitHub-confirmed, with Saving… then ✓ Saved and a brief green outline. Non-conflict failures retain the attempted edit in memory, show Retry and pause editing. Conflict reload never auto-replays.
 - Safe HTTP/HTTPS links only, no embedded credentials; no external service icons. Task/user strings are DOM text, not HTML.
 - No browser task persistence, offline editing, external dependencies or build step.

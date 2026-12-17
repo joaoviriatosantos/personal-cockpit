@@ -1,9 +1,11 @@
 'use strict';
 
-const PLAN_VERSION = 1;
+const PLAN_VERSION = 2;
 const MAX_PLAN_BYTES = 1024 * 1024;
 const DEFAULT_SECTIONS = ['BitTights', 'Riskrollers', 'Stakeholders', 'Personal', 'Others'];
 const LEVELS = ['high', 'medium', 'low'];
+const DEFAULT_TYPES = [['✉️', 'Read messages'], ['📝', 'Write'], ['🔎', 'Investigate'], ['💬', 'Discuss'],
+  ['📅', 'Meet'], ['✅', 'Follow up'], ['🛠️', 'Build'], ['📚', 'Learn']];
 
 class PlanError extends Error {
   constructor(message) {
@@ -23,6 +25,7 @@ function emptyPlan(owner) {
     owner,
     sections: DEFAULT_SECTIONS.map((name, i) => ({ id: `section-${i + 1}`, name })),
     tasks: [],
+    types: DEFAULT_TYPES.map(([emoji, description], i) => ({ id: `type-${i + 1}`, emoji, description })),
   };
 }
 
@@ -126,7 +129,7 @@ function normalizePlan(raw, owner) {
     if (!name) fail('section names cannot be empty.');
     return { ...section, id: identifier(section.id, sectionIds), name };
   });
-  const tasks = raw.tasks.map((task) => {
+  const tasks = raw.tasks.map((task, index) => {
     if (!record(task)) fail('invalid task.');
     const id = identifier(task.id, taskIds);
     if (!sectionIds.has(task.sectionId)) fail('task refers to a missing section.');
@@ -140,12 +143,15 @@ function normalizePlan(raw, owner) {
     const sla = text(task.sla, 'SLA', 10, '');
     if (sla && calendarDay(sla) === null) fail('invalid SLA date.');
     if (task.done !== undefined && typeof task.done !== 'boolean') fail('done must be boolean.');
+    const createdAt = task.createdAt ?? raw.tasks.length - index;
+    if (!Number.isSafeInteger(createdAt) || createdAt < 0) fail('invalid creation timestamp.');
     const links = task.links === undefined ? [] : task.links;
     if (!Array.isArray(links) || links.length > 30) fail('links must be an array of up to 30 links.');
     return {
       ...task, id, title, sectionId: task.sectionId,
       label: text(task.label, 'Product', 100, ''),
       emoji: normalizeEmoji(text(task.emoji, 'Task type emoji', 64, '')),
+      createdAt,
       notes: text(task.notes, 'Notes', 20000, ''),
       sla, priority: level(task.priority, 'priority'), effort: level(task.effort, 'effort'),
       done: task.done ?? false,
@@ -157,7 +163,29 @@ function normalizePlan(raw, owner) {
       }),
     };
   });
-  return { ...raw, version: PLAN_VERSION, owner, sections, tasks };
+  const sourceTypes = raw.types ?? (raw.version === 2 ? null : emptyPlan(owner).types);
+  if (!Array.isArray(sourceTypes) || sourceTypes.length > 100) fail('types must be an array of up to 100 types.');
+  const typeIds = new Set();
+  const emojis = new Set();
+  const types = sourceTypes.map((type) => {
+    if (!record(type)) fail('invalid type.');
+    const emoji = normalizeEmoji(text(type.emoji, 'Type emoji', 64));
+    if (!emoji || emojis.has(emojiKey(emoji))) fail('type emojis must be nonempty and unique.');
+    emojis.add(emojiKey(emoji));
+    return { ...type, id: identifier(type.id, typeIds), emoji, description: text(type.description, 'Type description', 200, '') };
+  });
+  for (const task of tasks) {
+    if (task.emoji && !emojis.has(emojiKey(task.emoji))) {
+      if (raw.version === 2) fail('task refers to an unknown type.');
+      let id = `imported-type-${types.length + 1}`;
+      while (typeIds.has(id)) id += '-imported';
+      typeIds.add(id);
+      types.push({ id, emoji: task.emoji, description: '' });
+      emojis.add(emojiKey(task.emoji));
+    }
+  }
+  if (types.length > 100) fail('too many types.');
+  return { ...raw, version: PLAN_VERSION, owner, sections, tasks, types };
 }
 
 function serializePlan(plan) {
@@ -204,7 +232,10 @@ function visibleTasks(plan, sectionId, query = '', showCompleted = false, select
   return plan.tasks.filter((task) => task.sectionId === sectionId && (showCompleted || !task.done)
     && (!types.size || types.has(emojiKey(task.emoji)))
     && [task.title, task.label, task.emoji, task.notes, task.priority, task.effort, task.sla,
-      ...task.links.flatMap((link) => [link.title, link.url])].join(' ').toLowerCase().includes(term));
+      ...task.links.flatMap((link) => [link.title, link.url])].join(' ').toLowerCase().includes(term))
+    .sort((a, b) => LEVELS.indexOf(a.priority) - LEVELS.indexOf(b.priority)
+      || LEVELS.indexOf(b.effort) - LEVELS.indexOf(a.effort)
+      || (b.createdAt || 0) - (a.createdAt || 0));
 }
 
 function labelSuggestions(plan) {

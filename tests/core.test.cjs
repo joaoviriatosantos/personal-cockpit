@@ -25,7 +25,7 @@ test('initial plan and unversioned data normalize and round-trip Unicode and ext
   p.tasks[0].futureMetadata = { retain: true };
   p.futureMetadata = 'keep';
   const normalized = normalizePlan(p, 'planner-user');
-  assert.equal(normalized.version, 1);
+  assert.equal(normalized.version, 2);
   assert.equal(normalized.tasks[0].effort, 'medium');
   assert.equal(normalized.tasks[0].sla, '');
   assert.deepEqual(parsePlan(serializePlan(normalized), 'planner-user'), normalized);
@@ -35,7 +35,7 @@ test('initial plan and unversioned data normalize and round-trip Unicode and ext
 
 test('future versions, malformed ownership, fields, duplicates and references are rejected without mutation', () => {
   const changes = [
-    (p) => { p.version = 2; }, (p) => { p.version = '1'; },
+    (p) => { p.version = 3; }, (p) => { p.version = '1'; },
     (p) => { p.owner = 'someone-else'; }, (p) => { p.owner = {}; },
     (p) => { p.tasks[0].priority = 'urgent'; }, (p) => { p.tasks[0].done = 'yes'; },
     (p) => { p.tasks[0].sla = '2026-02-30'; }, (p) => { p.tasks[0].sectionId = 'missing'; },
@@ -105,9 +105,10 @@ test('optional task emoji stays compatible with version 1 and round-trips compou
   assert.equal(normalizePlan(p, p.owner).tasks[0].emoji, '');
   assert.equal(JSON.stringify(p), original);
   for (const emoji of ['✉️', '👩🏽‍💻', '👨‍👩‍👧‍👦', '🇵🇹', '1️⃣', '🦉']) {
+    p.version = 1;
     p.tasks[0].emoji = emoji;
     const restored = parsePlan(serializePlan(p), p.owner);
-    assert.equal(restored.version, 1);
+    assert.equal(restored.version, 2);
     assert.equal(restored.tasks[0].emoji, emoji);
     assert.equal(moveTask(restored, 'a', 'section-2').tasks.find((t) => t.id === 'a').emoji, emoji);
   }
@@ -136,6 +137,33 @@ test('task types filter multiple selected emojis with search/completion and pres
   assert.deepEqual(visibleTasks(p, 'section-2', '', false, ['']).map((t) => t.id), ['d']);
   assert.deepEqual(visibleTasks(p, 'section-1', '', true, []).map((t) => t.id), ['a', 'b', 'c']);
   const moved = moveTask(p, 'c', 'section-1', 'a');
-  assert.deepEqual(visibleTasks(moved, 'section-1', '', true, ['✉️']).map((t) => t.id), ['c', 'a']);
+  assert.deepEqual(visibleTasks(moved, 'section-1', '', true, ['✉️']).map((t) => t.id), ['a', 'c']);
   assert.deepEqual(p.tasks.map((t) => t.id), ['a', 'b', 'c', 'd']);
+});
+
+test('ranking is priority then effort then newest, independent of stored order and filtering', () => {
+  const p = emptyPlan('planner-user');
+  p.tasks = ['low', 'medium', 'high'].flatMap((priority) => ['high', 'medium', 'low'].map((effort) => ({
+    id: `${priority}-${effort}`, title: 'Ranked', sectionId: 'section-1', priority, effort, createdAt: 100,
+  })));
+  p.tasks.push({ id: 'newest', title: 'New', sectionId: 'section-1', priority: 'high', effort: 'low', createdAt: 200 });
+  const normalized = normalizePlan(p, p.owner);
+  assert.deepEqual(visibleTasks(normalized, 'section-1').map((t) => t.id),
+    ['newest', 'high-low', 'high-medium', 'high-high', 'medium-low', 'medium-medium', 'medium-high', 'low-low', 'low-medium', 'low-high']);
+  assert.equal(visibleTasks(normalized, 'section-1', 'Ranked')[0].id, 'high-low');
+  assert.equal(normalized.tasks[0].id, 'low-high');
+});
+
+test('v1 migration preserves custom emojis and deterministic legacy tie order; v2 rejects invalid type lists', () => {
+  const p = plan();
+  p.version = 1;
+  delete p.types;
+  p.tasks[0].emoji = '🦉';
+  const migrated = normalizePlan(p, p.owner);
+  assert.equal(migrated.version, 2);
+  assert.ok(migrated.types.some((t) => t.emoji === '🦉'));
+  assert.deepEqual(visibleTasks(migrated, 'section-1').map((t) => t.id), ['a', 'c']);
+  assert.deepEqual(parsePlan(serializePlan(migrated), p.owner), migrated);
+  migrated.types.push({ ...migrated.types[0], id: 'duplicate' });
+  assert.throws(() => serializePlan(migrated), /unique/);
 });

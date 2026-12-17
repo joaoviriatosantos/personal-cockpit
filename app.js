@@ -164,43 +164,24 @@ function taskForm(task = null, initialSection = null) {
   const plan = currentPlan();
   const { form, error } = formFrame(task ? 'Edit task' : 'New task');
   const title = h('input', { name: 'title', required: true, autofocus: true, maxLength: 300, value: task?.title || '' });
-  const types = [['✉️', 'Read messages'], ['📝', 'Write'], ['🔎', 'Investigate'], ['💬', 'Discuss'],
-    ['📅', 'Meet'], ['✅', 'Follow up'], ['🛠️', 'Build'], ['📚', 'Learn']].map(([value, name]) => ({
-      value: task?.emoji && emojiKey(task.emoji) === emojiKey(value) ? task.emoji : value,
-      label: `${value} ${name}`,
-    }));
-  for (const value of taskTypes(plan).filter(Boolean)) {
-    if (!types.some((type) => emojiKey(type.value) === emojiKey(value))) types.push({ value, label: value });
-  }
-  if (task?.emoji && !types.some((type) => type.value === task.emoji)) types.push({ value: task.emoji, label: task.emoji });
-  const emoji = select('emoji', [{ value: '', label: 'None' }, ...types, { value: 'custom', label: 'Custom…' }], task?.emoji || '');
-  const customEmoji = h('input', { name: 'custom-emoji', maxLength: 64, value: task?.emoji || '', placeholder: '✉️', autocomplete: 'off' });
-  const customField = field('Custom emoji', customEmoji, 'Enter any single emoji, including compound emojis.');
-  const updateCustom = () => {
-    const custom = emoji.value === 'custom';
-    customField.hidden = !custom;
-    customEmoji.disabled = !custom;
-    customEmoji.required = custom;
+  const types = plan.types.map((type) => ({
+    value: task?.emoji && emojiKey(task.emoji) === emojiKey(type.emoji) ? task.emoji : type.emoji,
+    label: `${type.emoji} ${type.description}`,
+  }));
+  const emoji = select('emoji', [{ value: '', label: 'None' }, ...types], task?.emoji || '');
+  const label = select('label', [{ value: '', label: 'None' },
+    ...labelSuggestions(plan).map((value) => ({ value, label: value })),
+    { value: 'new-product', label: 'New product…' }], task?.label || '');
+  const newProduct = h('input', { name: 'new-product', maxLength: 100, placeholder: 'Product name' });
+  const productField = field('New product', newProduct);
+  const updateProduct = () => {
+    productField.hidden = label.value !== 'new-product';
+    newProduct.disabled = productField.hidden;
+    newProduct.required = !productField.hidden;
   };
-  updateCustom();
-  emoji.addEventListener('change', () => {
-    updateCustom();
-    error.textContent = '';
-    if (!customField.hidden) customEmoji.focus();
-  });
-  const label = h('input', { name: 'label', list: 'labels', maxLength: 100, value: task?.label || '' });
-  const labels = h('datalist', { id: 'labels' }, labelSuggestions(plan).map((value) => h('option', { value })));
+  updateProduct();
+  label.addEventListener('change', () => { updateProduct(); if (!productField.hidden) newProduct.focus(); });
   const section = select('section', plan.sections.map((s) => ({ value: s.id, label: s.name })), task?.sectionId || initialSection || plan.sections[0].id);
-  const position = h('select', { name: 'position' });
-  const updatePosition = () => {
-    const tasks = plan.tasks.filter((t) => t.sectionId === section.value);
-    const next = task?.sectionId === section.value ? tasks[tasks.findIndex((t) => t.id === task.id) + 1]?.id || '' : '';
-    position.replaceChildren(...tasks.filter((t) => t.id !== task?.id).map((t) => h('option', { value: t.id },
-      `Before ${t.title}${t.done ? ' (completed)' : ''}`)), h('option', { value: '' }, 'At the end'));
-    position.value = next;
-  };
-  section.addEventListener('change', updatePosition);
-  updatePosition();
   const priority = select('priority', LEVELS.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) })), task?.priority || 'medium');
   const effort = select('effort', LEVELS.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) })), task?.effort || 'medium');
   const sla = h('input', { name: 'sla', type: 'date', min: '1000-01-01', max: '9999-12-31', value: task?.sla || '' });
@@ -218,12 +199,12 @@ function taskForm(task = null, initialSection = null) {
     links.append(row);
   };
   (task?.links || []).forEach(addLink);
-  const typeField = field('Task type', emoji);
+  const typeField = field('Type', emoji);
   typeField.classList.add('task-type-field');
-  form.append(h('div', { class: 'field-row task-title-row' }, typeField, field('Title', title)), customField,
-    h('div', { class: 'field-row' }, field('Section', section), field('Position', position)),
-    field('Product', label), labels,
-    h('div', { class: 'field-row' }, field('Priority', priority), field('Effort', effort), field('SLA / due date', sla)),
+  form.append(h('div', { class: 'field-row task-title-row' }, typeField, field('Title', title)),
+    h('p', { class: 'form-text' }, 'Edit the saved type list with Types in the toolbar.'),
+    h('div', { class: 'field-row' }, field('Section', section), field('SLA / due date', sla)),
+    h('div', { class: 'field-row' }, field('Product', label), field('Priority', priority), field('Effort', effort)), productField,
     field('Description / notes', notes),
     h('p', { class: 'links-label' }, 'Context links'), links,
     h('button', { type: 'button', class: 'ghost', onClick: () => addLink() }, '+ Add link'),
@@ -235,14 +216,15 @@ function taskForm(task = null, initialSection = null) {
     })));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (emoji.value === 'custom' && !customEmoji.value.trim()) {
-      error.textContent = 'Enter an emoji, or choose None.';
-      customEmoji.focus();
+    if (label.value === 'new-product' && !newProduct.value.trim()) {
+      error.textContent = 'Enter a product name, or choose None.';
+      newProduct.focus();
       return;
     }
     const updated = {
-      ...task, id: task?.id || crypto.randomUUID(), title: title.value.trim(), label: label.value.trim(),
-      emoji: emoji.value === 'custom' ? customEmoji.value.trim() : emoji.value,
+      ...task, id: task?.id || crypto.randomUUID(), title: title.value.trim(),
+      label: label.value === 'new-product' ? newProduct.value.trim() : label.value,
+      emoji: emoji.value, createdAt: task?.createdAt ?? Date.now(),
       sectionId: section.value, priority: priority.value, effort: effort.value, sla: sla.value, notes: notes.value,
       done: done.checked,
       links: [...links.children].map((row) => ({
@@ -252,7 +234,6 @@ function taskForm(task = null, initialSection = null) {
     };
     let nextPlan = { ...plan, tasks: task ? plan.tasks.map((t) => t.id === task.id ? updated : t) : [...plan.tasks, updated] };
     try {
-      nextPlan = moveTask(nextPlan, updated.id, updated.sectionId, position.value || null);
       serializePlan(nextPlan);
       dialog.close();
       commit(nextPlan);
@@ -263,6 +244,42 @@ function taskForm(task = null, initialSection = null) {
 
 function clearDrop() {
   document.querySelectorAll('.drop-before, .drop-target').forEach((node) => node.classList.remove('drop-before', 'drop-target'));
+}
+
+function typesForm(type = undefined) {
+  if (!ready()) return;
+  const plan = currentPlan();
+  const { form, error } = formFrame(type === undefined ? 'Types' : type ? 'Edit type' : 'New type');
+  if (type === undefined) {
+    for (const item of plan.types) form.append(h('div', { class: 'form-actions' },
+      h('span', {}, `${item.emoji} ${item.description}`), h('span', { class: 'spacer' }),
+      h('button', { type: 'button', onClick: () => typesForm(item) }, 'Edit'),
+      h('button', { type: 'button', class: 'danger', onClick: () => {
+        const count = plan.tasks.filter((t) => emojiKey(t.emoji) === emojiKey(item.emoji)).length;
+        if (!confirm(`Delete ${item.emoji} ${item.description}?${count ? ` Clear the type on ${count} tasks, including completed tasks?` : ''}`)) return;
+        dialog.close();
+        commit({ ...plan, types: plan.types.filter((t) => t.id !== item.id),
+          tasks: plan.tasks.map((t) => emojiKey(t.emoji) === emojiKey(item.emoji) ? { ...t, emoji: '' } : t) });
+      } }, 'Delete')));
+    form.append(h('button', { type: 'button', class: 'primary', onClick: () => typesForm(null) }, '+ Add type'),
+      h('button', { type: 'button', onClick: () => dialog.close() }, 'Close'));
+  } else {
+    const emoji = h('input', { name: 'type-emoji', required: true, maxLength: 64, value: type?.emoji || '' });
+    const description = h('input', { name: 'type-description', maxLength: 200, value: type?.description || '' });
+    form.append(field('Emoji', emoji), field('Description', description), error, formActions(form));
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      try {
+        const updated = { ...type, id: type?.id || crypto.randomUUID(), emoji: normalizeEmoji(emoji.value), description: description.value.trim() };
+        const next = { ...plan, types: type ? plan.types.map((t) => t.id === type.id ? updated : t) : [...plan.types, updated],
+          tasks: type ? plan.tasks.map((t) => emojiKey(t.emoji) === emojiKey(type.emoji) ? { ...t, emoji: updated.emoji } : t) : plan.tasks };
+        serializePlan(next);
+        dialog.close();
+        commit(next);
+      } catch (err) { error.textContent = err.message; }
+    });
+  }
+  showForm(form);
 }
 
 function taskCard(task) {
@@ -293,17 +310,17 @@ function taskCard(task) {
   });
   card.addEventListener('dragend', () => { drag = null; clearDrop(); card.classList.remove('dragging'); });
   card.addEventListener('dragover', (event) => {
-    if (!ready() || drag?.type !== 'task' || drag.id === task.id) return;
+    if (!ready() || drag?.type !== 'task' || currentPlan().tasks.find((t) => t.id === drag.id)?.sectionId === task.sectionId) return;
     event.preventDefault();
     event.stopPropagation();
     clearDrop();
-    card.classList.add('drop-before');
+    card.closest('.column').classList.add('drop-target');
   });
   card.addEventListener('drop', (event) => {
-    if (!ready() || drag?.type !== 'task' || drag.id === task.id) return;
+    if (!ready() || drag?.type !== 'task') return;
     event.preventDefault();
     event.stopPropagation();
-    commit(moveTask(currentPlan(), drag.id, task.sectionId, task.id));
+    if (currentPlan().tasks.find((t) => t.id === drag.id)?.sectionId !== task.sectionId) commit(moveTask(currentPlan(), drag.id, task.sectionId));
     drag = null;
     clearDrop();
   });
@@ -337,6 +354,9 @@ function column(section) {
   node.addEventListener('drop', (event) => {
     if (!ready() || !drag) return;
     event.preventDefault();
+    if (drag.type === 'task' && currentPlan().tasks.find((t) => t.id === drag.id)?.sectionId === section.id) {
+      drag = null; clearDrop(); return;
+    }
     const next = drag.type === 'task' ? moveTask(currentPlan(), drag.id, section.id)
       : moveSection(currentPlan(), drag.id, section.id);
     drag = null;
@@ -369,6 +389,7 @@ function render() {
   const canEdit = ready();
   renderTypeFilter();
   $('add-section').disabled = !canEdit;
+  $('manage-types').disabled = !canEdit;
   $('add-task').disabled = !canEdit || !state.plan?.sections.length;
   $('refresh').disabled = !canEdit;
   $('connection').disabled = ['connecting', 'loading', 'saving'].includes(state.status);
@@ -396,6 +417,7 @@ function render() {
 }
 
 $('add-section').addEventListener('click', () => sectionForm());
+$('manage-types').addEventListener('click', () => typesForm());
 $('add-task').addEventListener('click', () => taskForm());
 $('connection').addEventListener('click', connectionForm);
 $('welcome-connect').addEventListener('click', connectionForm);
