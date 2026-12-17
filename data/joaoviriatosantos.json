@@ -51,6 +51,20 @@
       "notes": "- informar do vitor\n- plano de groupcloud migration\n- E2E FanDuel Tests\n- Performance Tests",
       "done": true,
       "links": []
+    },
+    {
+      "id": "409b6c70-bd32-4ada-85d3-f3806b42d164",
+      "title": "Ana Filipa",
+      "label": "",
+      "emoji": "📅",
+      "createdAt": 1797522519939,
+      "sectionId": "section-3",
+      "priority": "medium",
+      "effort": "medium",
+      "sla": "2026-12-22",
+      "notes": "- Dividir TTS em 2 aplicações separadas",
+      "done": false,
+      "links": []
     }
   ],
   "types": [
