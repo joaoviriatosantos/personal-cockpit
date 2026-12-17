@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Personal Cockpit</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="toolbar">
+    <div class="brand"><img src="icon.svg" width="26" height="26" alt="">Personal Cockpit</div>
+    <span class="workspace-label">Personal planner</span>
+    <div class="actions">
+      <button type="button" id="add-section" disabled>+ Section</button>
+      <button type="button" id="add-task" class="primary" disabled>+ Task</button>
+      <span class="divider"></span>
+      <span id="save-status" class="save-status" role="status" aria-live="polite"></span>
+      <button type="button" id="refresh" class="ghost" disabled>Refresh</button>
+      <button type="button" id="connection" class="ghost">Connect GitHub</button>
+    </div>
+  </header>
+  <div class="filters">
+    <label class="search"><span>Search</span><input id="search" type="search" placeholder="Search tasks, labels, notes or links" autocomplete="off"></label>
+    <label class="completed-toggle"><input id="show-completed" type="checkbox">Show completed</label>
+    <span class="public-note">Saved in GitHub &middot; Public data</span>
+  </div>
+  <div id="notice" class="notice" hidden>
+    <p id="notice-text" role="alert"></p>
+    <button type="button" id="retry" hidden>Retry</button>
+  </div>
+  <main id="main" class="board-wrap">
+    <div id="board" class="board" aria-label="Personal task sections" hidden></div>
+    <section id="welcome" class="welcome">
+      <img src="icon.svg" width="40" height="40" alt="">
+      <p class="eyebrow">A little structure. A clearer day.</p>
+      <h1>Your work, in one place.</h1>
+      <p>Make room for your teams, stakeholders and everything in between.</p>
+      <div class="section-preview"><span>BitTights</span><span>Riskrollers</span><span>Stakeholders</span><span>Personal</span><span>Others</span></div>
+      <button type="button" class="primary" id="welcome-connect">Connect GitHub</button>
+      <p class="welcome-note">Your tasks live in this public GitHub repository, not in your browser.<br>Use a fine-grained token to save from any device.</p>
+      <a href="https://github.com/joaoviriatosantos/personal-cockpit#connect-github" target="_blank" rel="noopener noreferrer">Token setup and how it works</a>
+    </section>
+  </main>
+  <footer>Personal space, shared visual language. <a href="https://github.com/joaoviriatosantos/personal-cockpit" target="_blank" rel="noopener noreferrer">GitHub repository</a></footer>
+  <dialog id="dialog"></dialog>
+  <noscript>This planner needs JavaScript to connect to GitHub and manage tasks.</noscript>
+  <script src="core.js"></script>
+  <script src="github.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

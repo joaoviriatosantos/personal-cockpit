@@ -1,0 +1,98 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  emptyPlan, normalizePlan, serializePlan, parsePlan, slaState, calendarDay, localISO,
+  safeHttpUrl, linkKind, moveTask, moveSection, visibleTasks, labelSuggestions, MAX_PLAN_BYTES,
+} = require('../core.js');
+
+function plan() {
+  const p = emptyPlan('planner-user');
+  p.tasks = [
+    { id: 'a', sectionId: 'section-1', title: 'First', label: 'GBM', done: false },
+    { id: 'b', sectionId: 'section-1', title: 'Hidden', done: true },
+    { id: 'c', sectionId: 'section-1', title: 'Third' },
+    { id: 'd', sectionId: 'section-2', title: 'Other' },
+  ];
+  return normalizePlan(p, p.owner);
+}
+
+test('initial plan and unversioned data normalize and round-trip Unicode and extension fields', () => {
+  const p = plan();
+  delete p.version;
+  p.tasks[0].title = 'Revisão 🚀';
+  p.tasks[0].futureMetadata = { retain: true };
+  p.futureMetadata = 'keep';
+  const normalized = normalizePlan(p, 'planner-user');
+  assert.equal(normalized.version, 1);
+  assert.equal(normalized.tasks[0].effort, 'medium');
+  assert.equal(normalized.tasks[0].sla, '');
+  assert.deepEqual(parsePlan(serializePlan(normalized), 'planner-user'), normalized);
+  assert.equal(emptyPlan('planner-user').sections.length, 5);
+  assert.deepEqual(labelSuggestions(normalized), ['GBM', 'GBMUI', 'TTS', 'TTUI']);
+});
+
+test('future versions, malformed ownership, fields, duplicates and references are rejected without mutation', () => {
+  const changes = [
+    (p) => { p.version = 2; }, (p) => { p.version = '1'; },
+    (p) => { p.owner = 'someone-else'; }, (p) => { p.owner = {}; },
+    (p) => { p.tasks[0].priority = 'urgent'; }, (p) => { p.tasks[0].done = 'yes'; },
+    (p) => { p.tasks[0].sla = '2026-02-30'; }, (p) => { p.tasks[0].sectionId = 'missing'; },
+    (p) => { p.tasks[1].id = 'a'; }, (p) => { p.sections[1].id = p.sections[0].id; },
+    (p) => { p.tasks[0].links = [{ url: 'javascript:alert(1)' }]; },
+  ];
+  for (const change of changes) {
+    const p = plan();
+    change(p);
+    const original = JSON.stringify(p);
+    assert.throws(() => normalizePlan(p, 'planner-user'));
+    assert.equal(JSON.stringify(p), original);
+  }
+  assert.throws(() => parsePlan('{', 'planner-user'), /valid JSON/);
+  assert.throws(() => parsePlan(' '.repeat(MAX_PLAN_BYTES + 1), 'planner-user'), /1 MiB/);
+});
+
+test('SLA covers exact calendar-day boundaries, leap years and DST weekends', () => {
+  assert.equal(slaState('', '2026-12-17').tone, 'neutral');
+  for (const [date, tone, text] of [
+    ['2026-12-21', 'neutral', 'Due in 4d'], ['2026-12-20', 'warn', 'Due in 3d'],
+    ['2026-12-18', 'warn', 'Due in 1d'], ['2026-12-17', 'danger', 'Due today'],
+    ['2026-12-16', 'danger', '1d overdue'],
+  ]) assert.deepEqual(slaState(date, '2026-12-17'), { tone, text });
+  assert.equal(slaState('2026-03-09', '2026-03-06').text, 'Due in 3d');
+  assert.equal(slaState('2026-11-02', '2026-10-30').text, 'Due in 3d');
+  assert.equal(calendarDay('2024-02-29') + 1, calendarDay('2024-03-01'));
+  assert.equal(calendarDay('2026-02-29'), null);
+  assert.equal(localISO(new Date(2026, 11, 17, 23, 30)), '2026-12-17');
+});
+
+test('safe links reject scripts and credentials and classify service URLs', () => {
+  assert.equal(safeHttpUrl('javascript:alert(1)'), null);
+  assert.equal(safeHttpUrl('https://token@example.test'), null);
+  assert.equal(linkKind('https://example.atlassian.net/browse/EXP-42'), 'Jira');
+  assert.equal(linkKind('https://example.atlassian.net/wiki/spaces/EXP'), 'Confluence');
+  assert.equal(linkKind('https://app.slack.com/client/a'), 'Slack');
+  assert.equal(linkKind('https://www.figma.com/design/a'), 'Figma');
+  assert.equal(linkKind('https://notfigma.com/a'), 'Link');
+});
+
+test('filtered task moves preserve hidden items and cross-section order without mutating input', () => {
+  const p = plan();
+  assert.deepEqual(visibleTasks(p, 'section-1').map((t) => t.id), ['a', 'c']);
+  assert.deepEqual(visibleTasks(p, 'section-1', 'hidden', true).map((t) => t.id), ['b']);
+  const moved = moveTask(p, 'c', 'section-1', 'a');
+  assert.deepEqual(moved.tasks.map((t) => t.id), ['c', 'a', 'b', 'd']);
+  const across = moveTask(moved, 'c', 'section-2', 'd');
+  assert.deepEqual(visibleTasks(across, 'section-2').map((t) => t.id), ['c', 'd']);
+  assert.deepEqual(p.tasks.map((t) => t.id), ['a', 'b', 'c', 'd']);
+  assert.throws(() => moveTask(p, 'a', 'missing'));
+  assert.throws(() => moveTask(p, 'a', 'section-1', 'd'));
+});
+
+test('section moves keep tasks assigned to their stable section IDs', () => {
+  const p = plan();
+  const moved = moveSection(p, 'section-5', 'section-1');
+  assert.equal(moved.sections[0].name, 'Others');
+  assert.deepEqual(moved.tasks, p.tasks);
+  assert.equal(moveSection(p, 'section-1', 'section-1'), p);
+});

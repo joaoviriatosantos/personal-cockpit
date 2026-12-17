@@ -1,0 +1,194 @@
+'use strict';
+
+const PLAN_VERSION = 1;
+const MAX_PLAN_BYTES = 1024 * 1024;
+const DEFAULT_SECTIONS = ['BitTights', 'Riskrollers', 'Stakeholders', 'Personal', 'Others'];
+const LEVELS = ['high', 'medium', 'low'];
+
+class PlanError extends Error {
+  constructor(message) {
+    super(`${message} The GitHub file has not been overwritten.`);
+    this.name = 'PlanError';
+  }
+}
+
+function validLogin(login) {
+  return typeof login === 'string' && /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i.test(login);
+}
+
+function emptyPlan(owner) {
+  if (!validLogin(owner)) throw new PlanError('Invalid GitHub login.');
+  return {
+    version: PLAN_VERSION,
+    owner,
+    sections: DEFAULT_SECTIONS.map((name, i) => ({ id: `section-${i + 1}`, name })),
+    tasks: [],
+  };
+}
+
+function safeHttpUrl(value) {
+  try {
+    const url = new URL(value);
+    return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function calendarDay(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [year, month, day] = value.split('-').map(Number);
+  if (year < 1000) return null;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+    ? date.getTime() / 86400000 : null;
+}
+
+function localISO(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function slaState(sla, today = localISO()) {
+  if (!sla) return { tone: 'neutral', text: 'No SLA' };
+  const due = calendarDay(sla);
+  const now = calendarDay(today);
+  if (due === null || now === null) throw new PlanError('Invalid SLA date.');
+  const days = due - now;
+  return {
+    tone: days <= 0 ? 'danger' : days <= 3 ? 'warn' : 'neutral',
+    text: days < 0 ? `${-days}d overdue` : days === 0 ? 'Due today' : `Due in ${days}d`,
+  };
+}
+
+function linkKind(value) {
+  const safe = safeHttpUrl(value);
+  if (!safe) return 'Link';
+  const url = new URL(safe);
+  const host = url.hostname.toLowerCase();
+  if (host === 'figma.com' || host.endsWith('.figma.com')) return 'Figma';
+  if (host === 'slack.com' || host.endsWith('.slack.com')) return 'Slack';
+  if (host.includes('confluence') || /^\/wiki(?:\/|$)/i.test(url.pathname)) return 'Confluence';
+  if (host.includes('jira') || /\/browse\/[a-z][a-z\d_]*-\d+/i.test(url.pathname)) return 'Jira';
+  return 'Link';
+}
+
+function normalizePlan(raw, owner) {
+  const fail = (message) => { throw new PlanError(`Invalid plan: ${message}`); };
+  const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
+  const text = (value, name, limit, fallback) => {
+    if (value === undefined && fallback !== undefined) return fallback;
+    if (typeof value !== 'string' || value.length > limit) fail(`${name} must be text (up to ${limit} characters).`);
+    return value;
+  };
+  if (!record(raw)) fail('expected an object.');
+  if (raw.version !== undefined && (!Number.isSafeInteger(raw.version) || raw.version < 1 || raw.version > PLAN_VERSION)) {
+    throw new PlanError(`Unsupported plan version ${String(raw.version)}; this app supports version ${PLAN_VERSION}. Update the app before editing.`);
+  }
+  if (!validLogin(owner) || (raw.owner !== undefined
+    && (typeof raw.owner !== 'string' || raw.owner.toLowerCase() !== owner.toLowerCase()))) {
+    fail('owner does not match the connected GitHub account.');
+  }
+  if (!Array.isArray(raw.sections) || !Array.isArray(raw.tasks)) fail('sections and tasks must be arrays.');
+  if (raw.sections.length > 100 || raw.tasks.length > 5000) fail('too many sections or tasks.');
+  const sectionIds = new Set();
+  const taskIds = new Set();
+  const identifier = (value, ids) => {
+    if (typeof value !== 'string' || !value.trim() || value.length > 100 || ids.has(value)) fail('missing or duplicate identifier.');
+    ids.add(value);
+    return value;
+  };
+  const sections = raw.sections.map((section) => {
+    if (!record(section)) fail('invalid section.');
+    const name = text(section.name, 'Section name', 100).trim();
+    if (!name) fail('section names cannot be empty.');
+    return { ...section, id: identifier(section.id, sectionIds), name };
+  });
+  const tasks = raw.tasks.map((task) => {
+    if (!record(task)) fail('invalid task.');
+    const id = identifier(task.id, taskIds);
+    if (!sectionIds.has(task.sectionId)) fail('task refers to a missing section.');
+    const title = text(task.title, 'Task title', 300).trim();
+    if (!title) fail('task titles cannot be empty.');
+    const level = (value, name) => {
+      if (value === undefined) return 'medium';
+      if (!LEVELS.includes(value)) fail(`invalid ${name}.`);
+      return value;
+    };
+    const sla = text(task.sla, 'SLA', 10, '');
+    if (sla && calendarDay(sla) === null) fail('invalid SLA date.');
+    if (task.done !== undefined && typeof task.done !== 'boolean') fail('done must be boolean.');
+    const links = task.links === undefined ? [] : task.links;
+    if (!Array.isArray(links) || links.length > 30) fail('links must be an array of up to 30 links.');
+    return {
+      ...task, id, title, sectionId: task.sectionId,
+      label: text(task.label, 'Label', 100, ''),
+      notes: text(task.notes, 'Notes', 20000, ''),
+      sla, priority: level(task.priority, 'priority'), effort: level(task.effort, 'effort'),
+      done: task.done ?? false,
+      links: links.map((link) => {
+        if (!record(link)) fail('invalid link.');
+        const url = text(link.url, 'URL', 4000);
+        if (!safeHttpUrl(url)) fail('links must use HTTP/HTTPS and cannot contain credentials.');
+        return { ...link, title: text(link.title, 'Link title', 200, ''), url };
+      }),
+    };
+  });
+  return { ...raw, version: PLAN_VERSION, owner, sections, tasks };
+}
+
+function serializePlan(plan) {
+  const result = `${JSON.stringify(normalizePlan(plan, plan.owner), null, 2)}\n`;
+  if (new TextEncoder().encode(result).length > MAX_PLAN_BYTES) throw new PlanError('Plan exceeds the 1 MiB Contents API limit.');
+  return result;
+}
+
+function parsePlan(text, owner) {
+  if (typeof text !== 'string' || new TextEncoder().encode(text).length > MAX_PLAN_BYTES) {
+    throw new PlanError('Plan exceeds the 1 MiB Contents API limit.');
+  }
+  let raw;
+  try { raw = JSON.parse(text); } catch { throw new PlanError('The plan is not valid JSON.'); }
+  return normalizePlan(raw, owner);
+}
+
+function moveTask(plan, taskId, sectionId, beforeId = null) {
+  if (!plan.sections.some((s) => s.id === sectionId)) throw new PlanError('Destination section not found.');
+  const task = plan.tasks.find((t) => t.id === taskId);
+  if (!task) throw new PlanError('Task not found.');
+  if (taskId === beforeId) return plan;
+  const tasks = plan.tasks.filter((t) => t.id !== taskId);
+  const before = beforeId === null ? -1 : tasks.findIndex((t) => t.id === beforeId && t.sectionId === sectionId);
+  if (beforeId !== null && before === -1) throw new PlanError('Destination task not found.');
+  tasks.splice(before === -1 ? tasks.length : before, 0, { ...task, sectionId });
+  return { ...plan, tasks };
+}
+
+function moveSection(plan, id, beforeId = null) {
+  const section = plan.sections.find((s) => s.id === id);
+  if (!section) throw new PlanError('Section not found.');
+  if (id === beforeId) return plan;
+  const sections = plan.sections.filter((s) => s.id !== id);
+  const before = beforeId === null ? -1 : sections.findIndex((s) => s.id === beforeId);
+  if (beforeId !== null && before === -1) throw new PlanError('Destination section not found.');
+  sections.splice(before === -1 ? sections.length : before, 0, section);
+  return { ...plan, sections };
+}
+
+function visibleTasks(plan, sectionId, query = '', showCompleted = false) {
+  const term = query.trim().toLowerCase();
+  return plan.tasks.filter((task) => task.sectionId === sectionId && (showCompleted || !task.done)
+    && [task.title, task.label, task.notes, task.priority, task.effort, task.sla,
+      ...task.links.flatMap((link) => [link.title, link.url])].join(' ').toLowerCase().includes(term));
+}
+
+function labelSuggestions(plan) {
+  return [...new Set(['GBM', 'GBMUI', 'TTS', 'TTUI', ...plan.tasks.map((t) => t.label).filter(Boolean)])];
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    PLAN_VERSION, MAX_PLAN_BYTES, DEFAULT_SECTIONS, LEVELS, PlanError, validLogin, emptyPlan,
+    safeHttpUrl, calendarDay, localISO, slaState, linkKind, normalizePlan, serializePlan, parsePlan,
+    moveTask, moveSection, visibleTasks, labelSuggestions,
+  };
+}
