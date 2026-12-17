@@ -22,7 +22,14 @@
     </div>
   </header>
   <div class="filters">
-    <label class="search"><span>Search</span><input id="search" type="search" placeholder="Search tasks, labels, notes or links" autocomplete="off"></label>
+    <label class="search"><span>Search</span><input id="search" type="search" placeholder="Search tasks, products, notes or links" autocomplete="off"></label>
+    <details id="type-filter" class="type-filter">
+      <summary id="type-summary">Task types: All</summary>
+      <div class="type-menu">
+        <button type="button" id="clear-types" class="ghost">All types</button>
+        <div id="type-options"></div>
+      </div>
+    </details>
     <label class="completed-toggle"><input id="show-completed" type="checkbox">Show completed</label>
     <span class="public-note">Saved in GitHub &middot; Public data</span>
   </div>

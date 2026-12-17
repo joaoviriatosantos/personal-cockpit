@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const {
   emptyPlan, normalizePlan, serializePlan, parsePlan, slaState, calendarDay, localISO,
   safeHttpUrl, linkKind, moveTask, moveSection, visibleTasks, labelSuggestions, MAX_PLAN_BYTES,
+  normalizeEmoji, taskTypes,
 } = require('../core.js');
 
 function plan() {
@@ -95,4 +96,46 @@ test('section moves keep tasks assigned to their stable section IDs', () => {
   assert.equal(moved.sections[0].name, 'Others');
   assert.deepEqual(moved.tasks, p.tasks);
   assert.equal(moveSection(p, 'section-1', 'section-1'), p);
+});
+
+test('optional task emoji stays compatible with version 1 and round-trips compound/custom emojis', () => {
+  const p = plan();
+  delete p.tasks[0].emoji;
+  const original = JSON.stringify(p);
+  assert.equal(normalizePlan(p, p.owner).tasks[0].emoji, '');
+  assert.equal(JSON.stringify(p), original);
+  for (const emoji of ['✉️', '👩🏽‍💻', '👨‍👩‍👧‍👦', '🇵🇹', '1️⃣', '🦉']) {
+    p.tasks[0].emoji = emoji;
+    const restored = parsePlan(serializePlan(p), p.owner);
+    assert.equal(restored.version, 1);
+    assert.equal(restored.tasks[0].emoji, emoji);
+    assert.equal(moveTask(restored, 'a', 'section-2').tasks.find((t) => t.id === 'a').emoji, emoji);
+  }
+  assert.equal(normalizeEmoji('  ✉️  '), '✉️');
+  for (const emoji of ['message', '✉️📝', '<script>', 'a', '✉️ read this']) {
+    p.tasks[0].emoji = emoji;
+    const before = JSON.stringify(p);
+    assert.throws(() => serializePlan(p), /single emoji/);
+    assert.equal(JSON.stringify(p), before);
+  }
+  p.tasks[0].emoji = null;
+  assert.throws(() => serializePlan(p), /Task type emoji must be text/);
+});
+
+test('task types filter multiple selected emojis with search/completion and preserve manual order', () => {
+  const p = plan();
+  p.tasks[0].emoji = '✉️';
+  p.tasks[1].emoji = '📝';
+  p.tasks[2].emoji = '✉';
+  p.tasks[3].emoji = '';
+  assert.deepEqual(taskTypes(p), ['✉️', '📝', '']);
+  assert.deepEqual(visibleTasks(p, 'section-1', '', false, ['✉️']).map((t) => t.id), ['a', 'c']);
+  assert.deepEqual(visibleTasks(p, 'section-1', '', true, ['✉️', '📝']).map((t) => t.id), ['a', 'b', 'c']);
+  assert.deepEqual(visibleTasks(p, 'section-1', 'hidden', true, ['✉️', '📝']).map((t) => t.id), ['b']);
+  assert.deepEqual(visibleTasks(p, 'section-1', 'hidden', false, ['✉️', '📝']), []);
+  assert.deepEqual(visibleTasks(p, 'section-2', '', false, ['']).map((t) => t.id), ['d']);
+  assert.deepEqual(visibleTasks(p, 'section-1', '', true, []).map((t) => t.id), ['a', 'b', 'c']);
+  const moved = moveTask(p, 'c', 'section-1', 'a');
+  assert.deepEqual(visibleTasks(moved, 'section-1', '', true, ['✉️']).map((t) => t.id), ['c', 'a']);
+  assert.deepEqual(p.tasks.map((t) => t.id), ['a', 'b', 'c', 'd']);
 });

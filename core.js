@@ -72,6 +72,29 @@ function linkKind(value) {
   return 'Link';
 }
 
+function normalizeEmoji(value) {
+  const emoji = value.trim().normalize('NFC');
+  if (!emoji) return '';
+  const segments = [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(emoji)];
+  if (segments.length !== 1 || !/\p{Extended_Pictographic}|\p{Emoji_Presentation}|[0-9#*]\uFE0F?\u20E3/u.test(emoji)) {
+    throw new PlanError('Task type must be a single emoji, or left blank.');
+  }
+  return emoji;
+}
+
+function emojiKey(emoji = '') {
+  return emoji.replace(/\uFE0F/g, '');
+}
+
+function taskTypes(plan) {
+  const types = new Map();
+  for (const task of plan.tasks) {
+    const emoji = task.emoji || '';
+    if (!types.has(emojiKey(emoji))) types.set(emojiKey(emoji), emoji);
+  }
+  return [...types.values()];
+}
+
 function normalizePlan(raw, owner) {
   const fail = (message) => { throw new PlanError(`Invalid plan: ${message}`); };
   const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
@@ -121,7 +144,8 @@ function normalizePlan(raw, owner) {
     if (!Array.isArray(links) || links.length > 30) fail('links must be an array of up to 30 links.');
     return {
       ...task, id, title, sectionId: task.sectionId,
-      label: text(task.label, 'Label', 100, ''),
+      label: text(task.label, 'Product', 100, ''),
+      emoji: normalizeEmoji(text(task.emoji, 'Task type emoji', 64, '')),
       notes: text(task.notes, 'Notes', 20000, ''),
       sla, priority: level(task.priority, 'priority'), effort: level(task.effort, 'effort'),
       done: task.done ?? false,
@@ -174,10 +198,12 @@ function moveSection(plan, id, beforeId = null) {
   return { ...plan, sections };
 }
 
-function visibleTasks(plan, sectionId, query = '', showCompleted = false) {
+function visibleTasks(plan, sectionId, query = '', showCompleted = false, selectedTypes = []) {
   const term = query.trim().toLowerCase();
+  const types = new Set(selectedTypes.map(emojiKey));
   return plan.tasks.filter((task) => task.sectionId === sectionId && (showCompleted || !task.done)
-    && [task.title, task.label, task.notes, task.priority, task.effort, task.sla,
+    && (!types.size || types.has(emojiKey(task.emoji)))
+    && [task.title, task.label, task.emoji, task.notes, task.priority, task.effort, task.sla,
       ...task.links.flatMap((link) => [link.title, link.url])].join(' ').toLowerCase().includes(term));
 }
 
@@ -189,6 +215,6 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     PLAN_VERSION, MAX_PLAN_BYTES, DEFAULT_SECTIONS, LEVELS, PlanError, validLogin, emptyPlan,
     safeHttpUrl, calendarDay, localISO, slaState, linkKind, normalizePlan, serializePlan, parsePlan,
-    moveTask, moveSection, visibleTasks, labelSuggestions,
+    moveTask, moveSection, visibleTasks, labelSuggestions, normalizeEmoji, emojiKey, taskTypes,
   };
 }

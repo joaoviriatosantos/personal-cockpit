@@ -5,6 +5,8 @@ const $ = (id) => document.getElementById(id);
 const dialog = $('dialog');
 let query = '';
 let showCompleted = false;
+let selectedTypes = [];
+let typeOptionsKey = '';
 let storageWarning = '';
 let uiError = '';
 let drag = null;
@@ -162,9 +164,35 @@ function taskForm(task = null, initialSection = null) {
   const plan = currentPlan();
   const { form, error } = formFrame(task ? 'Edit task' : 'New task');
   const title = h('input', { name: 'title', required: true, maxLength: 300, value: task?.title || '' });
+  const emoji = h('input', { name: 'emoji', maxLength: 64, value: task?.emoji || '', placeholder: '✉️', autocomplete: 'off' });
+  const picks = h('div', { class: 'emoji-picks', role: 'group', 'aria-label': 'Common task types' });
+  const updatePicks = () => {
+    for (const button of picks.children) button.setAttribute('aria-pressed', emojiKey(button.dataset.emoji) === emojiKey(emoji.value.trim()) ? 'true' : 'false');
+  };
+  for (const [value, name] of [['✉️', 'Read messages'], ['📝', 'Write'], ['🔎', 'Investigate'], ['💬', 'Discuss'],
+    ['📅', 'Meet'], ['✅', 'Follow up'], ['🛠️', 'Build'], ['📚', 'Learn']]) {
+    picks.append(h('button', {
+      type: 'button', dataset: { emoji: value }, title: name, 'aria-label': `Use ${value} for ${name}`,
+      onClick: () => { emoji.value = value; updatePicks(); },
+    }, value));
+  }
+  picks.append(h('button', { type: 'button', class: 'ghost', 'aria-label': 'Clear task type',
+    onClick: () => { emoji.value = ''; updatePicks(); } }, 'None'));
+  emoji.addEventListener('input', updatePicks);
+  updatePicks();
   const label = h('input', { name: 'label', list: 'labels', maxLength: 100, value: task?.label || '' });
   const labels = h('datalist', { id: 'labels' }, labelSuggestions(plan).map((value) => h('option', { value })));
   const section = select('section', plan.sections.map((s) => ({ value: s.id, label: s.name })), task?.sectionId || initialSection || plan.sections[0].id);
+  const position = h('select', { name: 'position' });
+  const updatePosition = () => {
+    const tasks = plan.tasks.filter((t) => t.sectionId === section.value);
+    const next = task?.sectionId === section.value ? tasks[tasks.findIndex((t) => t.id === task.id) + 1]?.id || '' : '';
+    position.replaceChildren(...tasks.filter((t) => t.id !== task?.id).map((t) => h('option', { value: t.id },
+      `Before ${t.title}${t.done ? ' (completed)' : ''}`)), h('option', { value: '' }, 'At the end'));
+    position.value = next;
+  };
+  section.addEventListener('change', updatePosition);
+  updatePosition();
   const priority = select('priority', LEVELS.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) })), task?.priority || 'medium');
   const effort = select('effort', LEVELS.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) })), task?.effort || 'medium');
   const sla = h('input', { name: 'sla', type: 'date', min: '1000-01-01', max: '9999-12-31', value: task?.sla || '' });
@@ -182,7 +210,10 @@ function taskForm(task = null, initialSection = null) {
     links.append(row);
   };
   (task?.links || []).forEach(addLink);
-  form.append(field('Title', title), h('div', { class: 'field-row' }, field('Section', section), field('Product label', label)), labels,
+  form.append(field('Title', title),
+    field('Task type (emoji, optional)', emoji, 'Pick a suggestion or enter any single emoji. Leave blank for no type.'), picks,
+    h('div', { class: 'field-row' }, field('Section', section), field('Position', position)),
+    field('Product', label), labels,
     h('div', { class: 'field-row' }, field('Priority', priority), field('Effort', effort), field('SLA / due date', sla)),
     field('Description / notes', notes),
     h('p', { class: 'links-label' }, 'Context links'), links,
@@ -197,6 +228,7 @@ function taskForm(task = null, initialSection = null) {
     event.preventDefault();
     const updated = {
       ...task, id: task?.id || crypto.randomUUID(), title: title.value.trim(), label: label.value.trim(),
+      emoji: emoji.value.trim(),
       sectionId: section.value, priority: priority.value, effort: effort.value, sla: sla.value, notes: notes.value,
       done: done.checked,
       links: [...links.children].map((row) => ({
@@ -205,36 +237,11 @@ function taskForm(task = null, initialSection = null) {
       })),
     };
     let nextPlan = { ...plan, tasks: task ? plan.tasks.map((t) => t.id === task.id ? updated : t) : [...plan.tasks, updated] };
-    if (task && task.sectionId !== updated.sectionId) nextPlan = moveTask(nextPlan, task.id, updated.sectionId);
     try {
+      nextPlan = moveTask(nextPlan, updated.id, updated.sectionId, position.value || null);
       serializePlan(nextPlan);
       dialog.close();
       commit(nextPlan);
-    } catch (err) { error.textContent = err.message; }
-  });
-  showForm(form);
-}
-
-function moveForm(task) {
-  if (!ready()) return;
-  const plan = currentPlan();
-  const { form, error } = formFrame('Move task');
-  const section = select('section', plan.sections.map((s) => ({ value: s.id, label: s.name })), task.sectionId);
-  const position = h('select', { name: 'position' });
-  const positions = () => {
-    position.replaceChildren(...plan.tasks.filter((t) => t.sectionId === section.value && t.id !== task.id)
-      .map((t) => h('option', { value: t.id }, `Before ${t.title}${t.done ? ' (completed)' : ''}`)), h('option', { value: '' }, 'At the end'));
-    position.value = '';
-  };
-  section.addEventListener('change', positions);
-  positions();
-  form.append(h('p', { class: 'form-text' }, task.title), field('Section', section), field('Position', position), error, formActions(form, null, 'Move'));
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    try {
-      const next = moveTask(plan, task.id, section.value, position.value || null);
-      dialog.close();
-      commit(next);
     } catch (err) { error.textContent = err.message; }
   });
   showForm(form);
@@ -250,9 +257,10 @@ function taskCard(task) {
     h('div', { class: 'card-top' },
       h('input', { type: 'checkbox', class: 'task-check', checked: task.done, 'aria-label': `Mark ${task.title} ${task.done ? 'open' : 'completed'}`,
         onChange: (event) => commit({ ...currentPlan(), tasks: currentPlan().tasks.map((t) => t.id === task.id ? { ...t, done: event.target.checked } : t) }) }),
-      h('button', { type: 'button', class: 'task-title', onClick: () => taskForm(task) }, task.title)),
+      h('button', { type: 'button', class: 'task-title', onClick: () => taskForm(task) },
+        task.emoji && h('span', { class: 'task-emoji', role: 'img', 'aria-label': `Task type ${task.emoji}` }, task.emoji), task.title)),
     task.notes && h('p', { class: 'task-notes' }, task.notes),
-    h('div', { class: 'card-meta' }, task.label && h('span', { class: 'badge' }, task.label),
+    h('div', { class: 'card-meta' }, task.label && h('span', { class: 'badge', title: `Product: ${task.label}`, 'aria-label': `Product: ${task.label}` }, task.label),
       h('span', { class: `badge level priority-${task.priority}` }, `${task.priority} priority`),
       h('span', { class: 'badge level' }, `${task.effort} effort`)),
     task.links.length > 0 && h('div', { class: 'links' }, task.links.map((link) => h('a', {
@@ -260,7 +268,7 @@ function taskCard(task) {
     }, h('span', { class: 'link-kind' }, linkKind(link.url)), link.title || new URL(link.url).hostname))),
     h('div', { class: 'card-bottom' },
       h('span', { class: 'sla', title: task.sla || 'No SLA' }, task.done ? 'Completed' : sla.text, task.sla && !task.done ? ` · ${task.sla}` : ''),
-      h('button', { type: 'button', class: 'ghost', onClick: () => moveForm(task), 'aria-label': `Move ${task.title}` }, 'Move')),
+    ),
   );
   card.addEventListener('dragstart', (event) => {
     if (!ready() || event.target.closest('a, input')) { event.preventDefault(); return; }
@@ -289,14 +297,15 @@ function taskCard(task) {
 }
 
 function column(section) {
-  const tasks = visibleTasks(currentPlan(), section.id, query, showCompleted);
+  const tasks = visibleTasks(currentPlan(), section.id, query, showCompleted, selectedTypes);
+  const filtered = Boolean(query || selectedTypes.length);
   const head = h('div', { class: 'column-head' },
     h('button', { type: 'button', class: 'ghost icon-button drag-handle', draggable: ready(), 'aria-label': `Drag ${section.name} to reorder`, title: 'Drag to reorder; use Edit for keyboard ordering' }, '⋮⋮'),
     h('h2', { class: 'column-title' }, section.name),
     h('span', { class: 'count', 'aria-label': `${tasks.length} visible tasks` }, tasks.length),
     h('button', { type: 'button', class: 'ghost icon-button', onClick: () => sectionForm(section), 'aria-label': `Edit ${section.name}` }, 'Edit'));
   const node = h('section', { class: 'column', dataset: { sectionId: section.id }, 'aria-label': section.name }, head,
-    h('div', { class: 'task-list' }, tasks.length ? tasks.map(taskCard) : h('p', { class: 'empty-column' }, query ? 'No matching tasks' : 'A little breathing room.', h('br'), query ? 'Try another search.' : 'Add a task to get started.')),
+    h('div', { class: 'task-list' }, tasks.length ? tasks.map(taskCard) : h('p', { class: 'empty-column' }, filtered ? 'No matching tasks' : 'A little breathing room.', h('br'), filtered ? 'Try another search or task type.' : 'Add a task to get started.')),
     h('button', { type: 'button', class: 'ghost column-add', onClick: () => taskForm(null, section.id) }, '+ Add task'));
   head.querySelector('.drag-handle').addEventListener('dragstart', (event) => {
     if (!ready()) { event.preventDefault(); return; }
@@ -323,9 +332,28 @@ function column(section) {
   return node;
 }
 
+function renderTypeFilter() {
+  const types = currentPlan() ? taskTypes(currentPlan()) : [];
+  const keys = new Set(types.map(emojiKey));
+  selectedTypes = selectedTypes.filter((type) => keys.has(emojiKey(type)));
+  $('type-summary').textContent = selectedTypes.length ? `Task types: ${selectedTypes.map((type) => type || 'No type').join(' ')}` : 'Task types: All';
+  const signature = JSON.stringify(types);
+  if (signature !== typeOptionsKey) {
+    typeOptionsKey = signature;
+    $('type-options').replaceChildren(...(types.length ? types.map((type) => h('label', { class: 'type-option' },
+      h('input', { type: 'checkbox', value: type, onChange: (event) => {
+        selectedTypes = selectedTypes.filter((value) => emojiKey(value) !== emojiKey(type));
+        if (event.target.checked) selectedTypes.push(type);
+        render();
+      } }), type || 'No type')) : [h('p', { class: 'form-text' }, 'Add a task to see its type here.')]));
+  }
+  for (const input of $('type-options').querySelectorAll('input')) input.checked = selectedTypes.some((type) => emojiKey(type) === emojiKey(input.value));
+}
+
 function render() {
   const state = store.state;
   const canEdit = ready();
+  renderTypeFilter();
   $('add-section').disabled = !canEdit;
   $('add-task').disabled = !canEdit || !state.plan?.sections.length;
   $('refresh').disabled = !canEdit;
@@ -361,6 +389,11 @@ $('retry').addEventListener('click', () => { uiError = ''; store.retry().catch(r
 $('refresh').addEventListener('click', () => store.refresh().catch(report));
 $('search').addEventListener('input', (event) => { query = event.target.value; render(); });
 $('show-completed').addEventListener('change', (event) => { showCompleted = event.target.checked; render(); });
+$('clear-types').addEventListener('click', () => { selectedTypes = []; render(); });
+document.addEventListener('click', (event) => { if (!event.target.closest('#type-filter')) $('type-filter').open = false; });
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && $('type-filter').open) { $('type-filter').open = false; $('type-summary').focus(); }
+});
 window.addEventListener('beforeunload', (event) => {
   if (!store.pending) return;
   event.preventDefault();

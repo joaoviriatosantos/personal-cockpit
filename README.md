@@ -30,12 +30,14 @@ This v1 is for the repository owner's personal use. Another user needs write acc
 ## Use the board
 
 - **Sections:** the five defaults appear as side-by-side columns. Use **+ Section** to add one, **Edit** to rename or choose its position, and the heading's drag handle to reorder. Deleting a section asks for confirmation and deletes every task in it, including hidden completed tasks. You can delete all sections and add new ones.
-- **Tasks:** use **+ Task** or a column's **+ Add task**. Click a card's title to edit or delete it. Give it a title, free-text product label, notes, optional SLA/due date, priority and effort. Priority and effort default to medium; no due date is required.
+- **Tasks:** use **+ Task** or a column's **+ Add task**. Click a card's title to edit or delete it. Give it a title, free-text **Product**, notes, optional SLA/due date, priority and effort. Priority and effort default to medium; no due date is required.
+- **Task types:** optionally choose an emoji from the quick-picks or enter any single emoji, including compound emojis. It appears before the card title. For example, use ✉️ for reading Slack messages or email. **None** clears the task type.
 - **Links:** add multiple links with optional titles. Jira, Confluence, Slack and Figma get automatic service badges; other links get a generic badge. Only HTTP/HTTPS links without embedded credentials are accepted.
 - **SLA:** more than three calendar days remaining is neutral; one to three days is amber; due today or overdue is red. Dates use your device's local calendar, not working days or 24-hour intervals. Completed cards stay neutral.
-- **Ordering:** drag a card onto another to place it before that card, or into a column's empty area to place it at the end. **Move** offers the same ordering with keyboard-accessible section and position selectors, including hidden tasks.
+- **Ordering:** drag a card onto another to place it before that card, or into a column's empty area to place it at the end. To move/reorder using the keyboard, open the task editor from its title and change **Section** and **Position**, including positions relative to hidden tasks. Cards have no separate Move button.
 - **Completion:** check a task to complete it. Completed tasks disappear unless **Show completed** is checked; uncheck a completed task to reopen it.
-- **Search:** searches title, product label, notes, priority, effort, SLA and context link titles/URLs. Filters never change the saved order. Search and show-completed reset on page reload.
+- **Task type filter:** open **Task types** beside Search and select one or more emojis to show tasks of any selected type. Options come from all tasks on your board, including completed tasks. **No type** selects tasks without an emoji; **All types** clears the filter. Equivalent text/emoji presentation variants (such as ✉ and ✉️) count as the same type.
+- **Search:** searches title, Product, task emoji, notes, priority, effort, SLA and context link titles/URLs. Search, task type and show-completed filters work together and never change saved order. All filter state stays in memory and resets on page reload.
 
 On smaller screens the columns scroll horizontally. Desktop Chrome, Edge, Firefox and Safari are the primary targets. There is no offline editing.
 
@@ -51,7 +53,7 @@ Every task/section change immediately saves one JSON commit to GitHub. **Saving�
 
 The browser warns before leaving with an unsaved change. Closing the page or confirming a disconnect/reconnect still discards that in-memory change. Do not close the page while a failed save is waiting for Retry.
 
-The JSON format is versioned. Current format: **1**. Technical limits: 1 MiB JSON, 100 sections, 5,000 tasks, 30 links per task, 300-character titles, 100-character labels/section names, 20,000-character notes, 200-character link titles and 4,000-character URLs. Validation errors are shown explicitly.
+The JSON format is versioned. Current format: **1**. Existing files without a task emoji remain compatible and load with no type. Technical limits: 1 MiB JSON, 100 sections, 5,000 tasks, 30 links per task, 300-character titles, 100-character Products/section names, 64-character single emojis, 20,000-character notes, 200-character link titles and 4,000-character URLs. Validation errors are shown explicitly.
 
 ## Development
 
