@@ -23,5 +23,18 @@
       "name": "Others"
     }
   ],
-  "tasks": []
+  "tasks": [
+    {
+      "id": "5a7de040-c554-4dcf-8718-5b4996c446e1",
+      "title": "[Ana Filipa] Ler slack",
+      "label": "TTUI",
+      "sectionId": "section-2",
+      "priority": "high",
+      "effort": "low",
+      "sla": "",
+      "notes": "",
+      "done": false,
+      "links": []
+    }
+  ]
 }
