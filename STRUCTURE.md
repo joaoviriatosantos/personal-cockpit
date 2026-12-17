@@ -46,7 +46,7 @@ The visual tokens match Planning-Assistant: background `#f5f4f1`, white surfaces
 }
 ```
 
-Section arrays carry manual order. Tasks are displayed by priority High/Medium/Low, effort Low/Medium/High, then descending createdAt. New tasks use Date.now(); migrated tasks receive deterministic descending ordinals preserving legacy ties. Editing/moving retains createdAt. Stored task array order does not control display. App-created IDs use crypto.randomUUID().
+Section arrays carry manual order. Tasks rank by combined priority-minus-effort score descending (priority High=3/Medium=2/Low=1; effort Low=1/Medium=2/High=3), then higher priority, then descending createdAt. New tasks use Date.now(); migrated tasks receive deterministic descending ordinals preserving legacy ties. Editing/moving retains createdAt. Stored task array order does not control display. App-created IDs use crypto.randomUUID().
 
 `label` remains the saved Product. Types store unique IDs, single-grapheme emojis and descriptions. Version 1 migrates default/common and custom task emojis to managed types; version 2 requires a type list and rejects unknown task types. Type edits replace affected task emojis; deletions clear them after confirmation. Version 2 protects managed data from stale older apps. Product is a compact native select with an explicit New product input.
 
