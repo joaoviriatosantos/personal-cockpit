@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "owner": "joaoviriatosantos",
+  "sections": [
+    {
+      "id": "section-1",
+      "name": "BitTights"
+    },
+    {
+      "id": "section-2",
+      "name": "Riskrollers"
+    },
+    {
+      "id": "section-3",
+      "name": "Stakeholders"
+    },
+    {
+      "id": "section-4",
+      "name": "Personal"
+    },
+    {
+      "id": "section-5",
+      "name": "Others"
+    }
+  ],
+  "tasks": []
+}
