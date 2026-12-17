@@ -141,7 +141,7 @@ test('task types filter multiple selected emojis with search/completion and pres
   assert.deepEqual(p.tasks.map((t) => t.id), ['a', 'b', 'c', 'd']);
 });
 
-test('ranking combines priority and effort, then priority and newest, independent of stored order and filtering', () => {
+test('ranking is priority then effort then newest, independent of stored order and filtering', () => {
   const p = emptyPlan('planner-user');
   p.tasks = ['low', 'medium', 'high'].flatMap((priority) => ['high', 'medium', 'low'].map((effort) => ({
     id: `${priority}-${effort}`, title: 'Ranked', sectionId: 'section-1', priority, effort, createdAt: 100,
@@ -149,7 +149,7 @@ test('ranking combines priority and effort, then priority and newest, independen
   p.tasks.push({ id: 'newest', title: 'New', sectionId: 'section-1', priority: 'high', effort: 'low', createdAt: 200 });
   const normalized = normalizePlan(p, p.owner);
   assert.deepEqual(visibleTasks(normalized, 'section-1').map((t) => t.id),
-    ['newest', 'high-low', 'high-medium', 'medium-low', 'high-high', 'medium-medium', 'low-low', 'medium-high', 'low-medium', 'low-high']);
+    ['newest', 'high-low', 'high-medium', 'high-high', 'medium-low', 'medium-medium', 'medium-high', 'low-low', 'low-medium', 'low-high']);
   assert.equal(visibleTasks(normalized, 'section-1', 'Ranked')[0].id, 'high-low');
   assert.equal(normalized.tasks[0].id, 'low-high');
 });
