@@ -53,20 +53,6 @@
       "links": []
     },
     {
-      "id": "409b6c70-bd32-4ada-85d3-f3806b42d164",
-      "title": "Ana Filipa",
-      "label": "",
-      "emoji": "📅",
-      "createdAt": 1797522519939,
-      "sectionId": "section-3",
-      "priority": "medium",
-      "effort": "medium",
-      "sla": "2026-12-22",
-      "notes": "- Dividir TTS em 2 aplicações separadas",
-      "done": false,
-      "links": []
-    },
-    {
       "id": "c9e2e8ee-9651-426c-8720-09d87203dda0",
       "title": "Renato's Email",
       "label": "",
@@ -91,6 +77,20 @@
       "effort": "low",
       "sla": "2026-12-18",
       "notes": "Check feedback he gave on XofN calculation",
+      "done": false,
+      "links": []
+    },
+    {
+      "id": "409b6c70-bd32-4ada-85d3-f3806b42d164",
+      "title": "Ana Filipa",
+      "label": "",
+      "emoji": "📅",
+      "createdAt": 1797522519939,
+      "sectionId": "section-2",
+      "priority": "medium",
+      "effort": "medium",
+      "sla": "2026-12-22",
+      "notes": "- Dividir TTS em 2 aplicações separadas",
       "done": false,
       "links": []
     }
