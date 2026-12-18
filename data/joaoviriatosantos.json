@@ -67,20 +67,6 @@
       "links": []
     },
     {
-      "id": "25ece6f0-0d70-43e5-8b85-45f96b41bd41",
-      "title": "James O'Leary - OBP M2",
-      "label": "GBS",
-      "emoji": "💬",
-      "createdAt": 1797587030206,
-      "sectionId": "section-3",
-      "priority": "high",
-      "effort": "low",
-      "sla": "2026-12-18",
-      "notes": "Check feedback he gave on XofN calculation",
-      "done": false,
-      "links": []
-    },
-    {
       "id": "c9e2e8ee-9651-426c-8720-09d87203dda0",
       "title": "Renato's Email",
       "label": "",
@@ -91,6 +77,20 @@
       "effort": "medium",
       "sla": "",
       "notes": "",
+      "done": false,
+      "links": []
+    },
+    {
+      "id": "25ece6f0-0d70-43e5-8b85-45f96b41bd41",
+      "title": "James O'Leary - OBP M2",
+      "label": "GBS",
+      "emoji": "💬",
+      "createdAt": 1797587030206,
+      "sectionId": "section-2",
+      "priority": "high",
+      "effort": "low",
+      "sla": "2026-12-18",
+      "notes": "Check feedback he gave on XofN calculation",
       "done": false,
       "links": []
     }
