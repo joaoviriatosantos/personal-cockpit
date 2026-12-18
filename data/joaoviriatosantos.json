@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "owner": "joaoviriatosantos",
   "sections": [
     {
@@ -27,7 +27,6 @@
     {
       "id": "5a7de040-c554-4dcf-8718-5b4996c446e1",
       "title": "[Ana Filipa] Ler slack",
-      "label": "TTUI",
       "sectionId": "section-2",
       "priority": "high",
       "effort": "low",
@@ -36,12 +35,14 @@
       "done": true,
       "links": [],
       "emoji": "✉️",
-      "createdAt": 1
+      "createdAt": 1,
+      "products": [
+        "TTUI"
+      ]
     },
     {
       "id": "99b80acc-dd6e-4626-99a7-0a11a5e2f566",
       "title": "Preparar o plano para enviar ao Rafa",
-      "label": "GBS",
       "emoji": "✅",
       "createdAt": 1797508953377,
       "sectionId": "section-1",
@@ -50,12 +51,14 @@
       "sla": "2026-12-17",
       "notes": "- informar do vitor\n- plano de groupcloud migration\n- E2E FanDuel Tests\n- Performance Tests",
       "done": true,
-      "links": []
+      "links": [],
+      "products": [
+        "GBS"
+      ]
     },
     {
       "id": "25ece6f0-0d70-43e5-8b85-45f96b41bd41",
       "title": "James O'Leary - OBP M2",
-      "label": "GBS",
       "emoji": "💬",
       "createdAt": 1797587030206,
       "sectionId": "section-2",
@@ -64,12 +67,14 @@
       "sla": "2026-12-18",
       "notes": "Check feedback he gave on XofN calculation",
       "done": false,
-      "links": []
+      "links": [],
+      "products": [
+        "GBS"
+      ]
     },
     {
       "id": "409b6c70-bd32-4ada-85d3-f3806b42d164",
       "title": "Ana Filipa",
-      "label": "",
       "emoji": "📅",
       "createdAt": 1797522519939,
       "sectionId": "section-2",
@@ -78,12 +83,12 @@
       "sla": "2026-12-22",
       "notes": "- Dividir TTS em 2 aplicações separadas",
       "done": false,
-      "links": []
+      "links": [],
+      "products": []
     },
     {
       "id": "c9e2e8ee-9651-426c-8720-09d87203dda0",
       "title": "Renato's Email",
-      "label": "",
       "emoji": "✉️",
       "createdAt": 1797587060635,
       "sectionId": "section-2",
@@ -92,12 +97,12 @@
       "sla": "",
       "notes": "",
       "done": false,
-      "links": []
+      "links": [],
+      "products": []
     },
     {
       "id": "cd3031ca-e187-4117-9452-fbf9de350e67",
       "title": "Pedir Waivers",
-      "label": "GBM",
       "emoji": "",
       "createdAt": 1797588029822,
       "sectionId": "section-1",
@@ -105,8 +110,11 @@
       "effort": "medium",
       "sla": "",
       "notes": "- Pedir ao Francisco, o Carlos Manta Oliveira pode ajudar\n- As pipelines vão ser bloqueadas a 18 de JAN.\n- Se alguma coisa correr mal na migration a 19 de JAN, ficamos bloqueados a lançar coisas para o GBM e TTS.\n- Receber a resposta das waivers demora, portanto é melhor pedir já e não precisar do que só pedir se precisarmos.",
-      "done": false,
-      "links": []
+      "done": true,
+      "links": [],
+      "products": [
+        "GBM"
+      ]
     }
   ],
   "types": [
