@@ -169,18 +169,48 @@ function taskForm(task = null, initialSection = null) {
     label: `${type.emoji} ${type.description}`,
   }));
   const emoji = select('emoji', [{ value: '', label: 'None' }, ...types], task?.emoji || '');
-  const label = select('label', [{ value: '', label: 'None' },
-    ...labelSuggestions(plan).map((value) => ({ value, label: value })),
-    { value: 'new-product', label: 'New product…' }], task?.label || '');
-  const newProduct = h('input', { name: 'new-product', maxLength: 100, placeholder: 'Product name' });
-  const productField = field('New product', newProduct);
-  const updateProduct = () => {
-    productField.hidden = label.value !== 'new-product';
-    newProduct.disabled = productField.hidden;
-    newProduct.required = !productField.hidden;
+  const selectedProducts = [...(task?.products || [])];
+  const productSummary = h('summary');
+  const productOptions = h('div', { class: 'product-options' });
+  const newProduct = h('input', { name: 'new-product', maxLength: 100, placeholder: 'New product', autocomplete: 'off', 'aria-label': 'New product name' });
+  const isSelected = (value) => selectedProducts.some((p) => p.toLowerCase() === value.toLowerCase());
+  const renderProducts = () => {
+    productSummary.textContent = selectedProducts.length ? selectedProducts.join(', ') : 'None';
+    productSummary.title = productSummary.textContent;
+    productSummary.setAttribute('aria-label', `Products: ${productSummary.textContent}`);
+    const choices = normalizeProducts([...productSuggestions(plan), ...selectedProducts]);
+    productOptions.replaceChildren(...choices.map((value) => h('label', { class: 'type-option' },
+      h('input', { type: 'checkbox', value, checked: isSelected(value), onChange: (event) => {
+        const index = selectedProducts.findIndex((p) => p.toLowerCase() === value.toLowerCase());
+        if (event.target.checked && index === -1) selectedProducts.push(value);
+        if (!event.target.checked && index !== -1) selectedProducts.splice(index, 1);
+        renderProducts();
+      } }), value)));
   };
-  updateProduct();
-  label.addEventListener('change', () => { updateProduct(); if (!productField.hidden) newProduct.focus(); });
+  const addProduct = () => {
+    const value = newProduct.value.trim();
+    if (!value) return;
+    if (!isSelected(value)) selectedProducts.push(value);
+    newProduct.value = '';
+    renderProducts();
+    newProduct.focus();
+  };
+  newProduct.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') { event.preventDefault(); addProduct(); }
+  });
+  const productPicker = h('details', { class: 'type-filter product-picker' }, productSummary,
+    h('div', { class: 'type-menu' }, productOptions,
+      h('div', { class: 'product-add' }, newProduct, h('button', { type: 'button', onClick: addProduct }, 'Add'))));
+  productPicker.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && productPicker.open) {
+      event.preventDefault();
+      event.stopPropagation();
+      productPicker.open = false;
+      productSummary.focus();
+    }
+  });
+  form.addEventListener('click', (event) => { if (!productPicker.contains(event.target)) productPicker.open = false; });
+  renderProducts();
   const section = select('section', plan.sections.map((s) => ({ value: s.id, label: s.name })), task?.sectionId || initialSection || plan.sections[0].id);
   const priority = select('priority', LEVELS.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) })), task?.priority || 'medium');
   const effort = select('effort', LEVELS.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) })), task?.effort || 'medium');
@@ -204,7 +234,8 @@ function taskForm(task = null, initialSection = null) {
   form.append(h('div', { class: 'field-row task-title-row' }, typeField, field('Title', title)),
     h('p', { class: 'form-text' }, 'Edit the saved type list with Types in the toolbar.'),
     h('div', { class: 'field-row' }, field('Section', section), field('SLA / due date', sla)),
-    h('div', { class: 'field-row' }, field('Product', label), field('Priority', priority), field('Effort', effort)), productField,
+    h('div', { class: 'field-row' }, h('div', { class: 'field' }, 'Products', productPicker),
+      field('Priority', priority), field('Effort', effort)),
     field('Description / notes', notes),
     h('p', { class: 'links-label' }, 'Context links'), links,
     h('button', { type: 'button', class: 'ghost', onClick: () => addLink() }, '+ Add link'),
@@ -216,14 +247,10 @@ function taskForm(task = null, initialSection = null) {
     })));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (label.value === 'new-product' && !newProduct.value.trim()) {
-      error.textContent = 'Enter a product name, or choose None.';
-      newProduct.focus();
-      return;
-    }
+    if (newProduct.value.trim()) addProduct();
     const updated = {
       ...task, id: task?.id || crypto.randomUUID(), title: title.value.trim(),
-      label: label.value === 'new-product' ? newProduct.value.trim() : label.value,
+      products: [...selectedProducts],
       emoji: emoji.value, createdAt: task?.createdAt ?? Date.now(),
       sectionId: section.value, priority: priority.value, effort: effort.value, sla: sla.value, notes: notes.value,
       done: done.checked,
@@ -291,7 +318,7 @@ function taskCard(task) {
       h('button', { type: 'button', class: 'task-title', onClick: () => taskForm(task) },
         task.emoji && h('span', { class: 'task-emoji', role: 'img', 'aria-label': `Task type ${task.emoji}` }, task.emoji), task.title)),
     task.notes && h('p', { class: 'task-notes' }, task.notes),
-    h('div', { class: 'card-meta' }, task.label && h('span', { class: 'badge', title: `Product: ${task.label}`, 'aria-label': `Product: ${task.label}` }, task.label),
+    h('div', { class: 'card-meta' }, task.products.map((product) => h('span', { class: 'badge', title: `Product: ${product}`, 'aria-label': `Product: ${product}` }, product)),
       h('span', { class: `badge level priority-${task.priority}` }, `${task.priority} priority`),
       h('span', { class: 'badge level' }, `${task.effort} effort`)),
     task.links.length > 0 && h('div', { class: 'links' }, task.links.map((link) => h('a', {

@@ -30,15 +30,15 @@ This v1 is for the repository owner's personal use. Another user needs write acc
 ## Use the board
 
 - **Sections:** the five defaults appear as side-by-side columns. Use **+ Section** to add one, **Edit** to rename or choose its position, and the heading's drag handle to reorder. Deleting a section asks for confirmation and deletes every task in it, including hidden completed tasks. You can delete all sections and add new ones.
-- **Tasks:** use **+ Task** or a column's **+ Add task**. Click a card's title to edit or delete it. Give it a title, free-text **Product**, notes, optional SLA/due date, priority and effort. Priority and effort default to medium; no due date is required.
+- **Tasks:** use **+ Task** or a column's **+ Add task**. Click a card's title to edit or delete it. Give it a title, any number of **Products**, notes, optional SLA/due date, priority and effort. Priority and effort default to medium; no due date is required.
 - **Types:** use **Types** in the toolbar to add, edit or delete saved types. Each has an emoji and description (for example, ✉️ Read messages). Editing the emoji updates affected tasks; deleting confirms and clears it on all affected tasks, including completed tasks. The compact **Type** dropdown beside Title selects a saved type or None.
-- **Product:** the compact native dropdown offers GBM, GBMUI, TTS, TTUI and previously used products. Select **New product…** to enter a new product.
+- **Products:** a task can have no product, one or several. Open the compact **Products** dropdown beside Priority and Effort, then check GBM, GBMUI, TTS, TTUI or any product used before. Type a new product name and choose **Add** (or press Enter) to add it. Cards show every product as its own badge.
 - **Links:** add multiple links with optional titles. Jira, Confluence, Slack and Figma get automatic service badges; other links get a generic badge. Only HTTP/HTTPS links without embedded credentials are accepted.
 - **SLA:** more than three calendar days remaining is neutral; one to three days is amber; due today or overdue is red. Dates use your device's local calendar, not working days or 24-hour intervals. Completed cards stay neutral.
 - **Ordering:** tasks rank by a combined score: priority High=3, Medium=2, Low=1 minus effort Low=1, Medium=2, High=3. Higher scores come first; ties use higher priority, then newest first. Order: High/Low; High/Medium, Medium/Low; High/High, Medium/Medium, Low/Low; Medium/High, Low/Medium; Low/High. New tasks lead their matching tie group. Drag between sections or change Section in the editor; manual task reordering and Position are no longer available.
 - **Completion:** check a task to complete it. Completed tasks disappear unless **Show completed** is checked; uncheck a completed task to reopen it.
 - **Task type filter:** open **Task types** beside Search and select one or more emojis to show tasks of any selected type. Options come from all tasks on your board, including completed tasks. **No type** selects tasks without an emoji; **All types** clears the filter. Equivalent text/emoji presentation variants (such as ✉ and ✉️) count as the same type.
-- **Search:** searches title, Product, task emoji, notes, priority, effort, SLA and context link titles/URLs. Search, task type and show-completed filters work together and never change saved order. All filter state stays in memory and resets on page reload.
+- **Search:** searches title, every product, task emoji, notes, priority, effort, SLA and context link titles/URLs. Search, task type and show-completed filters work together and never change saved order. All filter state stays in memory and resets on page reload.
 
 On smaller screens the columns scroll horizontally. Desktop Chrome, Edge, Firefox and Safari are the primary targets. There is no offline editing.
 
@@ -54,7 +54,7 @@ Every task/section change immediately saves one JSON commit to GitHub. **Saving�
 
 The browser warns before leaving with an unsaved change. Closing the page or confirming a disconnect/reconnect still discards that in-memory change. Do not close the page while a failed save is waiting for Retry.
 
-The JSON format is versioned. Current format: **2**. Version-1 files migrate safely, preserving existing emojis as saved types and legacy tie order. Older app versions cannot overwrite version 2. Technical limits: 1 MiB JSON, 100 sections/types, 5,000 tasks, 30 links per task, 300-character titles, 100-character Products/section names, 64-character single emojis, 20,000-character notes, 200-character type descriptions/link titles and 4,000-character URLs. Validation errors are shown explicitly.
+The JSON format is versioned. Current format: **3**. Version-1 and version-2 files migrate safely: existing emojis become saved types, legacy tie order is kept, and each task's single product becomes its first product. Older app versions cannot overwrite version 3; reload the page (Cmd+Shift+R) if an old copy reports a newer format. Technical limits: 1 MiB JSON, 100 sections/types, 5,000 tasks, 30 links per task, 300-character titles, up to 20 products per task, 100-character product/section names, 64-character single emojis, 20,000-character notes, 200-character type descriptions/link titles and 4,000-character URLs. Validation errors are shown explicitly.
 
 ## Development
 

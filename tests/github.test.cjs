@@ -63,7 +63,7 @@ test('only a confirmed missing file creates initial columns and never overwrites
 });
 
 test('unsupported and malformed remote JSON lock editing without writing', async () => {
-  for (const raw of ['{"version":3}', '{broken']) {
+  for (const raw of ['{"version":4}', '{broken']) {
     const h = harness();
     await connection(h, json({ type: 'file', encoding: 'base64', sha: 'future', size: raw.length, content: encodeContent(raw) }));
     assert.equal(h.store.state.status, 'error');

@@ -3,14 +3,14 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const {
   emptyPlan, normalizePlan, serializePlan, parsePlan, slaState, calendarDay, localISO,
-  safeHttpUrl, linkKind, moveTask, moveSection, visibleTasks, labelSuggestions, MAX_PLAN_BYTES,
-  normalizeEmoji, taskTypes,
+  safeHttpUrl, linkKind, moveTask, moveSection, visibleTasks, productSuggestions, MAX_PLAN_BYTES,
+  normalizeEmoji, taskTypes, normalizeProducts,
 } = require('../core.js');
 
 function plan() {
   const p = emptyPlan('planner-user');
   p.tasks = [
-    { id: 'a', sectionId: 'section-1', title: 'First', label: 'GBM', done: false },
+    { id: 'a', sectionId: 'section-1', title: 'First', products: ['GBM'], done: false },
     { id: 'b', sectionId: 'section-1', title: 'Hidden', done: true },
     { id: 'c', sectionId: 'section-1', title: 'Third' },
     { id: 'd', sectionId: 'section-2', title: 'Other' },
@@ -25,17 +25,19 @@ test('initial plan and unversioned data normalize and round-trip Unicode and ext
   p.tasks[0].futureMetadata = { retain: true };
   p.futureMetadata = 'keep';
   const normalized = normalizePlan(p, 'planner-user');
-  assert.equal(normalized.version, 2);
+  assert.equal(normalized.version, 3);
   assert.equal(normalized.tasks[0].effort, 'medium');
   assert.equal(normalized.tasks[0].sla, '');
   assert.deepEqual(parsePlan(serializePlan(normalized), 'planner-user'), normalized);
   assert.equal(emptyPlan('planner-user').sections.length, 5);
-  assert.deepEqual(labelSuggestions(normalized), ['GBM', 'GBMUI', 'TTS', 'TTUI']);
+  assert.deepEqual(productSuggestions(normalized), ['GBM', 'GBMUI', 'TTS', 'TTUI']);
 });
 
 test('future versions, malformed ownership, fields, duplicates and references are rejected without mutation', () => {
   const changes = [
-    (p) => { p.version = 3; }, (p) => { p.version = '1'; },
+    (p) => { p.version = 4; }, (p) => { p.version = '1'; },
+    (p) => { p.tasks[0].products = 'GBM'; }, (p) => { p.tasks[0].products = [7]; },
+    (p) => { p.tasks[0].products = ['x'.repeat(101)]; }, (p) => { p.tasks[0].label = 'GBM'; },
     (p) => { p.owner = 'someone-else'; }, (p) => { p.owner = {}; },
     (p) => { p.tasks[0].priority = 'urgent'; }, (p) => { p.tasks[0].done = 'yes'; },
     (p) => { p.tasks[0].sla = '2026-02-30'; }, (p) => { p.tasks[0].sectionId = 'missing'; },
@@ -104,11 +106,13 @@ test('optional task emoji stays compatible with version 1 and round-trips compou
   const original = JSON.stringify(p);
   assert.equal(normalizePlan(p, p.owner).tasks[0].emoji, '');
   assert.equal(JSON.stringify(p), original);
+  delete p.tasks[0].products;
   for (const emoji of ['✉️', '👩🏽‍💻', '👨‍👩‍👧‍👦', '🇵🇹', '1️⃣', '🦉']) {
     p.version = 1;
     p.tasks[0].emoji = emoji;
-    const restored = parsePlan(serializePlan(p), p.owner);
-    assert.equal(restored.version, 2);
+    const restored = parsePlan(JSON.stringify(p), p.owner);
+    assert.equal(restored.version, 3);
+    assert.deepEqual(parsePlan(serializePlan(restored), p.owner), restored);
     assert.equal(restored.tasks[0].emoji, emoji);
     assert.equal(moveTask(restored, 'a', 'section-2').tasks.find((t) => t.id === 'a').emoji, emoji);
   }
@@ -119,6 +123,7 @@ test('optional task emoji stays compatible with version 1 and round-trips compou
     assert.throws(() => serializePlan(p), /single emoji/);
     assert.equal(JSON.stringify(p), before);
   }
+  p.version = 3;
   p.tasks[0].emoji = null;
   assert.throws(() => serializePlan(p), /Task type emoji must be text/);
 });
@@ -158,13 +163,44 @@ test('v1 migration preserves custom emojis and deterministic legacy tie order; v
   const p = plan();
   p.version = 1;
   delete p.types;
+  for (const task of p.tasks) delete task.products;
   p.tasks[0].emoji = '🦉';
   const migrated = normalizePlan(p, p.owner);
-  assert.equal(migrated.version, 2);
+  assert.equal(migrated.version, 3);
   assert.ok(migrated.types.some((t) => t.emoji === '🦉'));
   assert.deepEqual(visibleTasks(migrated, 'section-1').map((t) => t.id), ['a', 'c']);
   assert.deepEqual(parsePlan(serializePlan(migrated), p.owner), migrated);
   assert.throws(() => normalizePlan({ ...p, types: null }, p.owner), /types must be an array/);
   migrated.types.push({ ...migrated.types[0], id: 'duplicate' });
   assert.throws(() => serializePlan(migrated), /unique/);
+});
+
+test('legacy single products migrate to product lists without loss and lists validate, deduplicate and search', () => {
+  for (const version of [undefined, 1, 2]) {
+    const legacy = { version, owner: 'planner-user', sections: [{ id: 's', name: 'S' }], tasks: [
+      { id: 'a', sectionId: 's', title: 'One', label: ' GBM ' },
+      { id: 'b', sectionId: 's', title: 'None', label: '' },
+      { id: 'c', sectionId: 's', title: 'Missing' },
+    ] };
+    if (version === 2) legacy.types = [];
+    const original = JSON.stringify(legacy);
+    const migrated = normalizePlan(legacy, 'planner-user');
+    assert.equal(JSON.stringify(legacy), original);
+    assert.equal(migrated.version, 3);
+    assert.deepEqual(migrated.tasks.map((t) => t.products), [['GBM'], [], []]);
+    assert.ok(migrated.tasks.every((t) => !('label' in t)));
+    assert.deepEqual(parsePlan(serializePlan(migrated), 'planner-user'), migrated);
+    const merged = normalizePlan({ ...legacy, tasks: [{ ...legacy.tasks[0], products: ['TTS', 'gbm'] }] }, 'planner-user');
+    assert.deepEqual(merged.tasks[0].products, ['GBM', 'TTS']);
+  }
+  const p = plan();
+  p.tasks[0].products = [' TTS ', 'GBM', 'tts', '', 'New product 🚀'];
+  const normalized = normalizePlan(p, p.owner);
+  assert.deepEqual(normalized.tasks[0].products, ['TTS', 'GBM', 'New product 🚀']);
+  assert.deepEqual(productSuggestions(normalized), ['GBM', 'GBMUI', 'TTS', 'TTUI', 'New product 🚀']);
+  assert.deepEqual(visibleTasks(normalized, 'section-1', 'new product').map((t) => t.id), ['a']);
+  assert.deepEqual(visibleTasks(normalized, 'section-1', 'gbm').map((t) => t.id), ['a']);
+  assert.deepEqual(normalizeProducts(['a', 'A', ' b ']), ['a', 'b']);
+  p.tasks[0].products = Array.from({ length: 21 }, (_, i) => `P${i}`);
+  assert.throws(() => normalizePlan(p, p.owner), /up to 20 products/);
 });

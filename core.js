@@ -1,6 +1,6 @@
 'use strict';
 
-const PLAN_VERSION = 2;
+const PLAN_VERSION = 3;
 const MAX_PLAN_BYTES = 1024 * 1024;
 const DEFAULT_SECTIONS = ['BitTights', 'Riskrollers', 'Stakeholders', 'Personal', 'Others'];
 const LEVELS = ['high', 'medium', 'low'];
@@ -147,9 +147,18 @@ function normalizePlan(raw, owner) {
     if (!Number.isSafeInteger(createdAt) || createdAt < 0) fail('invalid creation timestamp.');
     const links = task.links === undefined ? [] : task.links;
     if (!Array.isArray(links) || links.length > 30) fail('links must be an array of up to 30 links.');
+    const { label, ...rest } = task;
+    let sourceProducts = task.products === undefined ? [] : task.products;
+    if (!Array.isArray(sourceProducts)) fail('products must be an array of up to 20 products.');
+    if ((raw.version ?? 1) < 3) {
+      const legacy = text(label, 'Product', 100, '');
+      sourceProducts = [legacy, ...sourceProducts];
+    } else if (label !== undefined) fail('version 3 tasks store products, not label.');
+    if (sourceProducts.length > 21) fail('products must be an array of up to 20 products.');
+    const products = normalizeProducts(sourceProducts.map((product) => text(product, 'Product', 100)));
+    if (products.length > 20) fail('products must be an array of up to 20 products.');
     return {
-      ...task, id, title, sectionId: task.sectionId,
-      label: text(task.label, 'Product', 100, ''),
+      ...rest, id, title, sectionId: task.sectionId, products,
       emoji: normalizeEmoji(text(task.emoji, 'Task type emoji', 64, '')),
       createdAt,
       notes: text(task.notes, 'Notes', 20000, ''),
@@ -163,7 +172,7 @@ function normalizePlan(raw, owner) {
       }),
     };
   });
-  const sourceTypes = raw.types === undefined ? (raw.version === 2 ? null : emptyPlan(owner).types) : raw.types;
+  const sourceTypes = raw.types === undefined ? (raw.version >= 2 ? null : emptyPlan(owner).types) : raw.types;
   if (!Array.isArray(sourceTypes) || sourceTypes.length > 100) fail('types must be an array of up to 100 types.');
   const typeIds = new Set();
   const emojis = new Set();
@@ -176,7 +185,7 @@ function normalizePlan(raw, owner) {
   });
   for (const task of tasks) {
     if (task.emoji && !emojis.has(emojiKey(task.emoji))) {
-      if (raw.version === 2) fail('task refers to an unknown type.');
+      if (raw.version >= 2) fail('task refers to an unknown type.');
       let id = `imported-type-${types.length + 1}`;
       while (typeIds.has(id)) id += '-imported';
       typeIds.add(id);
@@ -231,7 +240,7 @@ function visibleTasks(plan, sectionId, query = '', showCompleted = false, select
   const types = new Set(selectedTypes.map(emojiKey));
   return plan.tasks.filter((task) => task.sectionId === sectionId && (showCompleted || !task.done)
     && (!types.size || types.has(emojiKey(task.emoji)))
-    && [task.title, task.label, task.emoji, task.notes, task.priority, task.effort, task.sla,
+    && [task.title, ...task.products, task.emoji, task.notes, task.priority, task.effort, task.sla,
       ...task.links.flatMap((link) => [link.title, link.url])].join(' ').toLowerCase().includes(term))
     .sort((a, b) => taskScore(b) - taskScore(a)
       || LEVELS.indexOf(a.priority) - LEVELS.indexOf(b.priority)
@@ -242,14 +251,25 @@ function taskScore(task) {
   return LEVELS.indexOf(task.effort) - LEVELS.indexOf(task.priority);
 }
 
-function labelSuggestions(plan) {
-  return [...new Set(['GBM', 'GBMUI', 'TTS', 'TTUI', ...plan.tasks.map((t) => t.label).filter(Boolean)])];
+// Trims, drops blanks and removes case-insensitive duplicates, keeping the first spelling.
+function normalizeProducts(products) {
+  const seen = new Set();
+  return products.map((product) => product.trim()).filter((product) => {
+    const key = product.toLowerCase();
+    if (!product || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function productSuggestions(plan) {
+  return normalizeProducts(['GBM', 'GBMUI', 'TTS', 'TTUI', ...plan.tasks.flatMap((t) => t.products)]);
 }
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     PLAN_VERSION, MAX_PLAN_BYTES, DEFAULT_SECTIONS, LEVELS, PlanError, validLogin, emptyPlan,
     safeHttpUrl, calendarDay, localISO, slaState, linkKind, normalizePlan, serializePlan, parsePlan,
-    moveTask, moveSection, visibleTasks, labelSuggestions, normalizeEmoji, emojiKey, taskTypes,
+    moveTask, moveSection, visibleTasks, productSuggestions, normalizeProducts, normalizeEmoji, emojiKey, taskTypes,
   };
 }

@@ -11,7 +11,7 @@ The application is a dependency-free static GitHub Pages site. Three classic scr
 | `index.html` | Toolbar, view controls, connection welcome, status/error areas, board and reusable dialog; restrictive CSP. |
 | `styles.css` | Reference theme, compact task columns/cards, responsive overflow, dialog/form styling, save feedback, reduced motion. |
 | `icon.svg` | Local brand/favicon asset; no external image requests. |
-| `core.js` | Defaults, version checks, normalization, serialization, validation, calendar dates/SLA, safe URLs, service classification, Product suggestions, emoji validation/type grouping, filters and immutable ordering. |
+| `core.js` | Defaults, version checks, normalization, serialization, validation, calendar dates/SLA, safe URLs, service classification, product-list normalization/suggestions, emoji validation/type grouping, filters and immutable ordering. |
 | `github.js` | API client, Unicode-safe base64, authenticated account, per-person file load/create, SHA writes, retry/conflict handling and connection epoch guards. |
 | `app.js` | DOM/form helpers, task/section editing and deletion, rendering, dragging and accessible moves, filters, token UI/storage and startup wiring. |
 | `tests/core.test.cjs` | Synthetic pure model, version, date, URL, filtering and ordering regressions. |
@@ -25,7 +25,7 @@ The visual tokens match Planning-Assistant: background `#f5f4f1`, white surfaces
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "owner": "example-user",
   "types": [{ "id": "type-1", "emoji": "✉️", "description": "Read messages" }],
   "sections": [{ "id": "section-1", "name": "BitTights" }],
@@ -33,7 +33,7 @@ The visual tokens match Planning-Assistant: background `#f5f4f1`, white surfaces
     "id": "example-task",
     "sectionId": "section-1",
     "title": "Example task",
-    "label": "GBM",
+    "products": ["GBM", "TTS"],
     "emoji": "✉️",
     "createdAt": 1797500000000,
     "links": [{ "title": "Context", "url": "https://example.com/context" }],
@@ -48,7 +48,7 @@ The visual tokens match Planning-Assistant: background `#f5f4f1`, white surfaces
 
 Section arrays carry manual order. Tasks rank by combined priority-minus-effort score descending (priority High=3/Medium=2/Low=1; effort Low=1/Medium=2/High=3), then higher priority, then descending createdAt. New tasks use Date.now(); migrated tasks receive deterministic descending ordinals preserving legacy ties. Editing/moving retains createdAt. Stored task array order does not control display. App-created IDs use crypto.randomUUID().
 
-`label` remains the saved Product. Types store unique IDs, single-grapheme emojis and descriptions. Version 1 migrates default/common and custom task emojis to managed types; version 2 requires a type list and rejects unknown task types. Type edits replace affected task emojis; deletions clear them after confirmation. Version 2 protects managed data from stale older apps. Product is a compact native select with an explicit New product input.
+Tasks store `products`: an ordered list of up to 20 trimmed names, deduplicated case-insensitively (first spelling kept). Versions 1–2 stored one `label`; migration prepends it to any existing `products` list and drops `label`, so no product is lost. Version 3 rejects tasks that still carry `label`. Types store unique IDs, single-grapheme emojis and descriptions. Version 1 migrates default/common and custom task emojis to managed types; version 2 and later require a type list and rejects unknown task types. Type edits replace affected task emojis; deletions clear them after confirmation. Version bumps protect managed data from stale older apps. Products use a compact multi-select (`<details>` with checkboxes and an Add input; Enter adds, Escape closes); a name typed but not added is still saved on submit.
 
 `taskTypes()` derives filter choices from all tasks. `emojiKey()` ignores presentation selectors. `visibleTasks()` combines type/search/completion filters and automatic ranking without mutating data.
 
@@ -79,8 +79,8 @@ These are confirmed decisions; do not reverse them without asking.
 - Public repository and Pages main/root; public JSON/Git history is accepted. No server backend or access-isolated multi-user service.
 - File-per-authenticated-login now; no shared/team section or placeholder. Repository collaborators can access all files.
 - Five default editable sections: BitTights, Riskrollers, Stakeholders, Personal, Others. Confirm section deletion including hidden tasks; zero sections is allowed.
-- Task priority/effort are high/medium/low, default medium; SLA is optional date only. Product is free text with fixed and previously used suggestions.
-- Type dropdown sits left of Title; Types toolbar manages emoji/description records. No Custom option. Product/Priority/Effort have equal compact widths.
+- Task priority/effort are high/medium/low, default medium; SLA is optional date only. A task has zero or more free-text products, chosen from fixed and previously used suggestions or added new.
+- Type dropdown sits left of Title; Types toolbar manages emoji/description records. No Custom option. Products/Priority/Effort have equal compact widths.
 - Open/done checkbox; completed hidden by default; show-completed/search/multi-select task types are unsaved view preferences.
 - SLA uses local calendar-day ordinals: absent or above three days neutral, one to three amber, today/overdue red. Completed cards neutral; daily timer and foreground rendering update colours.
 - Dragging tasks only changes section; same-section drops do not reorder. Task editing has Section, no Position. Section editing still permits positioning.

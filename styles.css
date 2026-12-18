@@ -55,6 +55,15 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .type-option:hover { background: var(--accent-soft); border-radius: 4px; }
 .type-menu button { font-size: 12px; width: 100%; text-align: left; }
 .type-menu .form-text { padding: 6px; font-size: 12px; }
+.product-picker { color: var(--text); font-size: 13px; font-weight: 400; min-width: 0; }
+.product-picker summary { max-width: none; padding: 7px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.product-picker .type-menu { width: max(100%, 220px); }
+.product-options { max-height: 200px; overflow: auto; }
+.product-add { display: flex; gap: 6px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--border-soft); }
+.product-add input { flex: 1; min-width: 0; padding: 5px 7px; border: 1px solid var(--border); border-radius: var(--radius); }
+.type-menu .product-add button { width: auto; }
+.product-picker .type-option { justify-content: flex-start; font-size: 13px; }
+.field .product-picker .type-option input { flex: none; width: auto; margin: 0; padding: 0; border: 0; box-shadow: none; }
 .public-note { margin-left: auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
 .notice { display: flex; gap: 16px; align-items: center; margin: 0 20px 12px; padding: 10px 14px; border: 1px solid #dfc69d; background: #fff7e8; border-radius: var(--radius); font-size: 13px; }
 .notice.error { background: var(--danger-soft); border-color: #e5b6b2; color: var(--danger); }
