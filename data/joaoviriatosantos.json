@@ -53,20 +53,6 @@
       "links": []
     },
     {
-      "id": "c9e2e8ee-9651-426c-8720-09d87203dda0",
-      "title": "Renato's Email",
-      "label": "",
-      "emoji": "✉️",
-      "createdAt": 1797587060635,
-      "sectionId": "section-5",
-      "priority": "high",
-      "effort": "medium",
-      "sla": "",
-      "notes": "",
-      "done": false,
-      "links": []
-    },
-    {
       "id": "25ece6f0-0d70-43e5-8b85-45f96b41bd41",
       "title": "James O'Leary - OBP M2",
       "label": "GBS",
@@ -91,6 +77,20 @@
       "effort": "medium",
       "sla": "2026-12-22",
       "notes": "- Dividir TTS em 2 aplicações separadas",
+      "done": false,
+      "links": []
+    },
+    {
+      "id": "c9e2e8ee-9651-426c-8720-09d87203dda0",
+      "title": "Renato's Email",
+      "label": "",
+      "emoji": "✉️",
+      "createdAt": 1797587060635,
+      "sectionId": "section-2",
+      "priority": "high",
+      "effort": "medium",
+      "sla": "",
+      "notes": "",
       "done": false,
       "links": []
     }
