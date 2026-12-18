@@ -93,6 +93,20 @@
       "notes": "",
       "done": false,
       "links": []
+    },
+    {
+      "id": "cd3031ca-e187-4117-9452-fbf9de350e67",
+      "title": "Pedir Waivers",
+      "label": "GBM",
+      "emoji": "",
+      "createdAt": 1797588029822,
+      "sectionId": "section-1",
+      "priority": "high",
+      "effort": "medium",
+      "sla": "",
+      "notes": "- Pedir ao Francisco, o Carlos Manta Oliveira pode ajudar\n- As pipelines vão ser bloqueadas a 18 de JAN.\n- Se alguma coisa correr mal na migration a 19 de JAN, ficamos bloqueados a lançar coisas para o GBM e TTS.\n- Receber a resposta das waivers demora, portanto é melhor pedir já e não precisar do que só pedir se precisarmos.",
+      "done": false,
+      "links": []
     }
   ],
   "types": [
